@@ -1,6 +1,6 @@
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import { checklistFor } from "./checklist";
-import { MAX_QUESTIONS, planQuestions } from "./compose";
+import { planQuestions, tickDefaults } from "./compose";
 import { maskContacts } from "./mask";
 import type { Model } from "./model";
 import {
@@ -219,16 +219,16 @@ export async function reviewRequest(
         });
         const picked = pickSpecific(specific, s.text, s.items, questions);
         if (picked.length) step("Question Planner", "ok", `${plural(picked.length, "question")} about this project, ${specific.length - picked.length} suggestions not used`);
-        questions = combine(picked, questions, MAX_QUESTIONS);
+        questions = combine(picked, questions);
       } catch {
         // The template wording is already usable.
       }
     }
     for (const p of s.lost.slice(0, 1)) {
-      if (questions.length < MAX_QUESTIONS) questions = [...questions, { id: `q-lost-${newId()}`, field: p.field, blocking: false, text: `Is "${p.text}" part of this project? I couldn't find it in your message.` }];
+      questions = [...questions, { id: `q-lost-${newId()}`, field: p.field, blocking: false, send: false, text: `Is "${p.text}" part of this project? I couldn't find it in your message.` }];
     }
     step("Question Planner", "ok", `${plural(questions.length, "question")}, ${questions.filter((q) => q.blocking).length} that can change price or date`);
-    return { questions };
+    return { questions: tickDefaults(questions) };
   }
 
   const graph = new StateGraph(BriefState)

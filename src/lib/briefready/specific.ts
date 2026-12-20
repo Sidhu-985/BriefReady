@@ -81,19 +81,14 @@ export function pickSpecific(proposals: Proposal[], request: string, items: Item
     if (suggestsExcluded(text, items)) continue;
     if (items.some((i) => i.status === "confirmed" && answeredBy(text, i.text)) || asksKnownCount(text, request, items)) continue;
     if ([...picked, ...planned].some((q) => alike(q.text, text))) continue;
-    picked.push({ id: `about-${anchor.id}-${picked.length}`, field: anchor.field, text, blocking: true });
+    picked.push({ id: `about-${anchor.id}-${picked.length}`, field: anchor.field, text, blocking: false, send: false });
   }
   return picked;
 }
 
-/** Project questions first, then everything that changes price or date, then the rest while there is room. */
-export function combine(specific: Question[], planned: Question[], max: number): Question[] {
-  const must = planned.filter((q) => q.blocking);
-  const room = Math.max(0, max - must.length);
-  const first = specific.slice(0, room);
-  // Project questions replace weaker ones. They only make the list longer when it was short.
-  const size = Math.min(max, Math.max(planned.length, must.length + first.length));
-  return [...first, ...must, ...planned.filter((q) => !q.blocking).slice(0, size - must.length - first.length)];
+/** Open price and date decisions first, then questions about this project, then the other gaps. Nothing is dropped. */
+export function combine(specific: Question[], planned: Question[]): Question[] {
+  return [...planned.filter((q) => q.blocking), ...specific, ...planned.filter((q) => !q.blocking)];
 }
 
 /** After the freelancer changes a point, hide a project question that no longer fits it. Undoing the change brings it back. */

@@ -14,6 +14,10 @@ import { TraceLine } from "./trace-line";
 
 const TABS = ["points", "brief", "questions"] as const;
 type Tab = (typeof TABS)[number];
+const QUESTION_GROUPS = [
+  { id: "ask-first", blocking: true, title: "Ask before you quote", help: "The answers can change the price or the date." },
+  { id: "ask-optional", blocking: false, title: "Optional", help: "Good to settle too. Tick the ones you want to send." },
+];
 const smallButton = "rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-raised";
 const newId = () => crypto.randomUUID().slice(0, 8);
 const focusSoon = (id: string) => setTimeout(() => document.getElementById(id)?.focus(), 0);
@@ -26,6 +30,7 @@ export function Workspace({ saved, onChange, onBack }: Props) {
   const [allQuestions, setQuestions] = useState(review.questions);
   // A question about a point you removed or ruled out is hidden, and returns if you undo that.
   const questions = useMemo(() => allQuestions.filter((q) => stillFits(q, items)), [allQuestions, items]);
+  const sending = questions.filter((q) => q.send && q.text.trim());
   const [sectionEdits, setSectionEdits] = useState<Record<string, string>>(saved.edits?.sections ?? {});
   const [checklistEdit, setChecklistEdit] = useState<string[] | null>(saved.edits?.checklist ?? null);
   const [ticked, setTicked] = useState<Set<string>>(new Set(saved.edits?.ticked));
@@ -39,7 +44,7 @@ export function Workspace({ saved, onChange, onBack }: Props) {
     [items, sectionEdits, review.update],
   );
   const checklist = checklistEdit ?? buildChecklist(items);
-  const doc = { title, sections, checklist: checklist.filter((c) => c.trim()), questions };
+  const doc = { title, sections, checklist: checklist.filter((c) => c.trim()), questions: sending };
   const count = (s: Status) => items.filter((i) => i.status === s).length;
 
   // Keep every edit in this browser, so a refresh loses nothing.
@@ -78,6 +83,12 @@ export function Workspace({ saved, onChange, onBack }: Props) {
     saveItems([...items, { id, field: "features", text: "", status: "confirmed", quote: null, span: null, doubt: null, why: null, source: "user" }]);
     focusSoon(`text-${id}`);
   }
+  const patchQuestion = (id: string, change: Partial<Question>) => setQuestions(allQuestions.map((q) => (q.id === id ? { ...q, ...change } : q)));
+  function addQuestion() {
+    const id = newId();
+    setQuestions([...allQuestions, { id, field: "other", text: "", blocking: false, send: true }]);
+    focusSoon(`question-${id}`);
+  }
   function moveTab(e: KeyboardEvent) {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -100,7 +111,7 @@ export function Workspace({ saved, onChange, onBack }: Props) {
         <button type="button" onClick={onBack} className="underline decoration-line underline-offset-4 hover:decoration-lamp">Review another request</button>
         <div className="flex flex-wrap gap-3 sm:ml-auto">
           <CopyButton label="Copy brief" getText={() => briefToText(doc)} />
-          <CopyButton label="Copy questions" getText={() => questionsToMessage(questions)} primary />
+          <CopyButton label="Copy message for client" getText={() => questionsToMessage(sending)} disabled={sending.length === 0} primary />
         </div>
       </header>
 
@@ -235,35 +246,54 @@ export function Workspace({ saved, onChange, onBack }: Props) {
 
             {tab === "questions" && (
               <div>
-                <p className="text-dim">Some answers change the price or the date. Get those before you quote.</p>
-                {questions.length === 0 && <p className="mt-4">No open questions. The brief is ready to share.</p>}
-                <ol className="mt-3">
-                  {questions.map((q, n) => (
-                    <li key={q.id} className="grid grid-cols-[1.5rem_1fr_auto] gap-x-2 border-t border-line py-3">
-                      <span className="py-1 font-semibold tabular-nums">{n + 1}</span>
-                      <div className="min-w-0">
-                        <label htmlFor={`question-${q.id}`} className="block text-sm text-dim">
-                          {fieldLabel(q.field)}
-                          {q.blocking && <span className="text-gap">, changes price or date</span>}
-                        </label>
-                        <textarea
-                          id={`question-${q.id}`}
-                          rows={2}
-                          value={q.text}
-                          onChange={(e) => setQuestions(allQuestions.map((x) => (x.id === q.id ? { ...q, text: e.target.value } : x)))}
-                          className={`grow-text -ml-2 block w-full ${inputStyle}`}
-                        />
-                      </div>
-                      <RemoveButton label={`Remove question ${n + 1}`} onClick={() => setQuestions(allQuestions.filter((x) => x.id !== q.id))} />
-                    </li>
-                  ))}
-                </ol>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <CopyButton label="Copy questions" getText={() => questionsToMessage(questions)} primary />
-                  <button type="button" onClick={() => setQuestions([...allQuestions, { id: newId(), field: "other", text: "", blocking: false }])} className={smallButton}>
-                    Add a question
-                  </button>
-                </div>
+                {questions.length === 0 && <p>No open questions. The brief is ready to share.</p>}
+                {QUESTION_GROUPS.map((g) => {
+                  const mine = questions.filter((q) => q.blocking === g.blocking);
+                  if (mine.length === 0) return null;
+                  return (
+                    <section key={g.title} aria-labelledby={g.id} className="mb-8">
+                      <h2 id={g.id} className="text-xl font-bold">{g.title}</h2>
+                      <p className="text-sm text-dim">{g.help}</p>
+                      <ul className="mt-2">
+                        {mine.map((q) => (
+                          <li key={q.id} className="grid grid-cols-[1.25rem_1fr_auto] gap-x-3 border-t border-line py-3">
+                            <input
+                              type="checkbox"
+                              aria-label={`Send: ${q.text || "new question"}`}
+                              checked={q.send}
+                              onChange={() => patchQuestion(q.id, { send: !q.send })}
+                              className="mt-0.5 size-5 accent-lamp"
+                            />
+                            <div className="min-w-0">
+                              <label htmlFor={`question-${q.id}`} className="block text-sm text-dim">
+                                {fieldLabel(q.field)}
+                                {q.id.startsWith("about-") && ", suggested by AI"}
+                              </label>
+                              <textarea
+                                id={`question-${q.id}`}
+                                rows={1}
+                                value={q.text}
+                                onChange={(e) => patchQuestion(q.id, { text: e.target.value })}
+                                className={`grow-text -ml-2 block w-full ${inputStyle} ${q.send ? "" : "text-dim"}`}
+                              />
+                            </div>
+                            <RemoveButton label={`Remove question: ${q.text || "new question"}`} onClick={() => setQuestions(allQuestions.filter((x) => x.id !== q.id))} />
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
+                <button type="button" onClick={addQuestion} className={smallButton}>Add a question</button>
+
+                <section aria-labelledby="message" className="mt-8 rounded-2xl bg-panel p-5">
+                  <h2 id="message" className="text-xl font-bold">Message for the client</h2>
+                  <p className="text-sm text-dim">Paste it into WhatsApp or email. Only ticked questions are included.</p>
+                  {sending.length > 0
+                    ? <p className="mt-4 break-words whitespace-pre-wrap">{questionsToMessage(sending)}</p>
+                    : <p className="mt-4 text-lamp">Tick at least one question to build the message.</p>}
+                  <div className="mt-5"><CopyButton label="Copy message" getText={() => questionsToMessage(sending)} disabled={sending.length === 0} primary /></div>
+                </section>
               </div>
             )}
           </div>

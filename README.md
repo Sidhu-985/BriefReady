@@ -8,7 +8,8 @@ Built solo by Sidharth Sunil (team Coconut) for CodeWarriors India 2026, Agentic
 
 - **Grounded review.** Each point is Confirmed, Unclear or Missing. Confirmed and Unclear points show the exact quote, highlighted in the original message.
 - **Editable brief and checklist.** Built by a template from confirmed points only. Everything else reads "To be confirmed". Copies as text or Markdown.
-- **Client questions.** Up to 7. Up to 3 are about how this project should work ("Should bookings close when a batch is full?"), then the open decisions that change price or date. Copies as one message.
+- **Client questions.** Every open decision gets one. "Ask before you quote" holds the ones that change price or date. "Optional" holds the rest, with up to 3 AI suggestions about this project ("Should bookings close when a batch is full?"). Ticked questions become one message to copy, with a preview.
+- **Where each point came from.** Points are marked "Found by AI", "Found by rules" or changed by you.
 - **Exclusions.** "No online payments" is a confirmed decision. The brief says it's not part of the work, and it never appears as a deliverable. "Not for now" and "in phase two" are kept as not in this version.
 - Vague words light up while you type, in English, Hinglish and Manglish.
 - A live trace shows each step. Without a model, a rules-only review still runs and says so.
@@ -68,13 +69,15 @@ npm run dev
 | Open decisions that change price or date, asked about | 100% | 100% | 100% |
 | Things the client ruled out, kept as exclusions | | 13 of 13 | 13 of 13 |
 
-"With AI" is one run, with no request falling back to rules. The main model hit its daily limit during the run, so some answers came from the backup model. Two small changes came after it: project questions need a feature to hang on, and "pay at the studio" stays with "no online payments". The tests and the rules-only score were run again after both.
+"With AI" is one run, with no request falling back to rules. The main model hit its daily limit during the run, so some answers came from the backup model. Three changes came after it: project questions need a feature to hang on, "pay at the studio" stays with "no online payments", and questions are grouped with none dropped. The tests and the rules-only score were run again after all three.
 
 **Rules only misses its false-downgrade target.** It misses unusual wording, mostly in the messages we didn't write. That is the gap the AI step fills.
 
 **Scope check:** 40 messages in English, Hinglish and Manglish. Both models labelled all 40 as expected: 0 of 26 possible clients were stopped, and 0 of 14 unrelated messages got through.
 
 **AI-assisted evaluation:** ChatGPT, acting as a freelance developer, tried the live site with a pottery studio request. It found that a plain "no online payments" was marked Unclear, and that the questions ignored how bookings should work. Both are fixed and covered by tests. This was not a test with a real user.
+
+**Feedback from a person:** Vishal, who has done website work for a client, tried the site and wrote back. They said some gaps had no question, specific questions should be optional, and they wanted one message to copy. The grouped questions, tick boxes, message preview and source labels came from that. It is one person's written feedback, not a watched session.
 
 Read these with care. The labels were written by the same team as the code, and the AI instructions were improved after seeing the freelancer's 6 messages, so new messages will score lower.
 

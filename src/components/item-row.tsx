@@ -16,6 +16,9 @@ export function RemoveButton({ label, onClick }: { label: string; onClick: () =>
   );
 }
 
+/** Who found the point. Confirmed always means code checked the quote, whoever found it. */
+const FOUND: Record<Item["source"], string> = { model: "Found by AI", rules: "Found by rules", user: "Changed by you" };
+
 type Props = {
   item: Item;
   active: boolean;
@@ -73,7 +76,7 @@ export function ItemRow({ item, active, onActive, onText, onStatus, onField, onR
             ) : (
               fieldLabel(item.field)
             )}
-            {item.source === "user" && <span className="text-lamp">{addedByUser ? "Added by you" : "Changed by you"}</span>}
+            <span className={`rounded-full border px-2 text-xs leading-5 ${item.source === "user" ? "border-lamp/50 text-lamp" : "border-line"}`}>{addedByUser ? "Added by you" : FOUND[item.source]}</span>
           </p>
         )}
       </div>

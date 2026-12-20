@@ -20,12 +20,15 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function CopyButton({ label, getText, primary = false }: { label: string; getText: () => string; primary?: boolean }) {
+type Props = { label: string; getText: () => string; primary?: boolean; disabled?: boolean };
+
+export function CopyButton({ label, getText, primary = false, disabled = false }: Props) {
   const [state, setState] = useState<"idle" | "done" | "failed">("idle");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={async () => {
         setState((await copyText(getText())) ? "done" : "failed");
         clearTimeout(timer.current);
@@ -33,7 +36,7 @@ export function CopyButton({ label, getText, primary = false }: { label: string;
       }}
       className={
         primary
-          ? "rounded-lg bg-lamp px-4 py-2 font-semibold text-night hover:bg-[#ffc75f]"
+          ? "rounded-lg bg-lamp px-4 py-2 font-semibold text-night hover:bg-[#ffc75f] disabled:opacity-50"
           : "rounded-lg border border-line px-4 py-2 font-medium hover:bg-raised"
       }
     >

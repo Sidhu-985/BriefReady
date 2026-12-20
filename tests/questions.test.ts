@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildChecklist } from "../src/lib/briefready/compose";
+import { buildChecklist, tickDefaults } from "../src/lib/briefready/compose";
 import { reviewRequest } from "../src/lib/briefready/graph";
 import type { Model } from "../src/lib/briefready/model";
 import { stillFits } from "../src/lib/briefready/specific";
+import { Question } from "../src/lib/briefready/types";
 
 const POTTERY = "Hey need a website for our pottery studio. People should book weekend classes, max 8 per batch. Pay at the studio, no online payments. I can send photos. Hoping to launch next month. How much?";
 const point = (field: string, text: string) => ({ field, text, quote: text, unclear_reason: null });
@@ -38,11 +39,12 @@ const GOOD = [
 ];
 
 describe("project-specific questions", () => {
-  it("puts them first, keeps every price and date question, and stays at 7", async () => {
+  it("offers them as optional, after the price and date questions, without dropping a gap", async () => {
     const { review, calls, texts } = await ask(GOOD);
-    expect(texts.slice(0, 3)).toEqual(GOOD.map((g) => g.text));
-    expect(review.questions).toHaveLength(7);
-    expect(review.questions.map((q) => q.field)).toEqual(expect.arrayContaining(["pages", "deadline", "budget"]));
+    expect(review.questions.filter((q) => q.blocking).map((q) => q.field)).toEqual(["pages", "deadline", "budget"]);
+    expect(review.questions.filter((q) => q.send).map((q) => q.field)).toEqual(["pages", "deadline", "budget"]);
+    expect(texts.slice(3, 6)).toEqual(GOOD.map((g) => g.text));
+    expect(review.questions.slice(6).map((q) => q.field)).toEqual(["hosting", "done", "design", "maintenance"]);
     // Same three calls as before: read, check gaps, word the questions.
     expect(calls).toHaveLength(3);
   });
@@ -68,9 +70,9 @@ describe("project-specific questions", () => {
     const points = [point("features", "cart"), point("features", "No login required"), point("features", "every customer must sign in before ordering")];
     const bad = [about("every customer must sign in", "Should customers sign in with a password or a code?"), about("cart", "Should the cart be saved when customers sign in again?")];
     const good = about("cart", "Should the cart show delivery charges before checkout?");
-    const { texts } = await ask([...bad, good], request, points);
+    const { texts, review } = await ask([...bad, good], request, points);
     expect(texts.filter((t) => bad.some((b) => b.text === t))).toEqual([]);
-    expect(texts[0]).toBe(good.text);
+    expect(review.questions.find((q) => !q.blocking)?.text).toBe(good.text);
     expect(texts.some((t) => t.includes("Which one is right?"))).toBe(true);
   });
 
@@ -96,8 +98,8 @@ describe("project-specific questions", () => {
 
   it("works for Hinglish and Manglish messages", async () => {
     const q = about("admission enquiry vannal whatsapp il kittanam", "Should each enquiry go to one WhatsApp number or to different teachers?");
-    const { texts } = await ask([q], "Tuition centre website venam. admission enquiry vannal whatsapp il kittanam.", [point("features", "admission enquiry vannal whatsapp il kittanam")]);
-    expect(texts[0]).toBe(q.text);
+    const { review } = await ask([q], "Tuition centre website venam. admission enquiry vannal whatsapp il kittanam.", [point("features", "admission enquiry vannal whatsapp il kittanam")]);
+    expect(review.questions.find((x) => !x.blocking)?.text).toBe(q.text);
   });
 
   it("doesn't suggest features when the client only named the business", async () => {
@@ -116,6 +118,15 @@ describe("project-specific questions", () => {
     expect(review.questions.map((q) => q.field)).toEqual(["pages", "deadline", "budget", "hosting", "done", "design", "maintenance"]);
   });
 
+  it("starts the message with optional questions when nothing essential is open", async () => {
+    const q = (id: string) => ({ id, field: "design" as const, text: "Any colours?", blocking: false, send: false });
+    expect(tickDefaults(["a", "b", "c", "d", "e", "f"].map(q)).map((x) => x.send)).toEqual([true, true, true, true, true, false]);
+  });
+
+  it("still sends every question in a review saved before questions could be ticked", () => {
+    expect(Question.parse({ id: "a", field: "pages", text: "Which pages?", blocking: true }).send).toBe(true);
+  });
+
   it("falls back to the normal questions when the AI is down", async () => {
     const down: Model = { json: async () => { throw new Error("down"); } };
     for (const model of [down, null]) {
@@ -129,7 +140,7 @@ describe("project-specific questions", () => {
 
   it("follows the freelancer's corrections, and comes back when they undo them", async () => {
     const { review } = await ask(GOOD);
-    const q = review.questions[0];
+    const q = review.questions.find((x) => x.text === GOOD[0].text)!;
     const batch = review.items.find((i) => i.text === "Max 8 per batch")!;
     const edit = (text: string) => review.items.map((i) => (i.id === batch.id ? { ...i, text, source: "user" as const } : i));
     expect(stillFits(q, review.items)).toBe(true);

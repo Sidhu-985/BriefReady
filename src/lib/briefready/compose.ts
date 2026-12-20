@@ -4,7 +4,8 @@ import { NEGATION, leftOut, settlesDecision, wantedPart } from "./stance";
 import type { FieldId, Item, Question } from "./types";
 
 export const TBC = "To be confirmed";
-export const MAX_QUESTIONS = 7;
+/** With nothing essential left to ask, the message starts with a few optional questions instead of none. */
+const STARTS_WITH = 5;
 
 /* Everything here is a template. No model writes the brief, so nothing new can appear in it. */
 
@@ -102,7 +103,13 @@ function templateQuestion(field: FieldId, unclear: Item[], settled: boolean, upd
 /** After the ones that change price or date, ask what costs money before what is paperwork. */
 const THEN: FieldId[] = ["content", "hosting", "purpose", "done", "design", "maintenance", "other"];
 
-/** One question per open decision. Blocking ones first. */
+/** Essential questions start ticked, so the message stays short. The freelancer picks the rest. */
+export function tickDefaults(questions: Question[]): Question[] {
+  const essential = questions.some((q) => q.blocking);
+  return questions.map((q, n) => ({ ...q, send: essential ? q.blocking : n < STARTS_WITH }));
+}
+
+/** One question for every open decision, so no gap is shown without a way to ask about it. Blocking ones first. */
 export function planQuestions(items: Item[], update = false): Question[] {
   const order: FieldId[] = [...WEBSITE_CHECKLIST.filter((d) => d.blocking).map((d) => d.id), ...THEN];
   return order
@@ -114,11 +121,10 @@ export function planQuestions(items: Item[], update = false): Question[] {
       const blocking = !!decision(field)?.blocking;
       const settled = mine.some((i) => i.status === "confirmed" && settlesDecision(i));
       const weight = (blocking ? 0 : 200) + (settled ? 50 : 0) + rank - (unclear.length > 0 ? 1.5 : 0);
-      return { weight, q: { id: `q-${field}`, field, text: templateQuestion(field, unclear, settled, update), blocking } };
+      return { weight, q: { id: `q-${field}`, field, text: templateQuestion(field, unclear, settled, update), blocking, send: blocking } };
     })
     .filter((x) => x !== null)
     .sort((a, b) => a.weight - b.weight)
-    .slice(0, MAX_QUESTIONS)
     .map((x) => x.q);
 }
 

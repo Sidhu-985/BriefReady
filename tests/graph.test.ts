@@ -221,11 +221,14 @@ describe("brief", () => {
     const { items } = await reviewRequest("Website for my cafe. I will send the photos.", null);
     expect(buildBrief(items).find((s) => s.field === "content")?.text).toBe('Client: "I will send the photos"');
   });
-  it("asks at most 7 questions, blocking ones first", async () => {
+  it("asks about every gap, blocking ones first, and starts with only those ticked", async () => {
     const { items } = await reviewRequest("need a website for my shop", null);
     const q = planQuestions(items);
-    expect(q).toHaveLength(7);
-    expect(q.map((x) => x.blocking)).toEqual([true, true, true, true, true, false, false]);
+    const open = new Set(items.filter((i) => i.status !== "confirmed").map((i) => i.field));
+    expect(new Set(q.map((x) => x.field))).toEqual(open);
+    expect(open.has("done") && open.has("maintenance")).toBe(true);
+    expect(q.map((x) => x.blocking)).toEqual(q.map((_, n) => n < 5));
+    expect(q.map((x) => x.send)).toEqual(q.map((x) => x.blocking));
   });
 });
 

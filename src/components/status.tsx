@@ -3,7 +3,7 @@ import type { Status } from "@/lib/briefready/types";
 export const STATUS: Record<Status, { label: string; help: string; text: string; mark: string }> = {
   confirmed: { label: "Confirmed", help: "The client said it. The quote is checked against the request.", text: "text-said", mark: "bg-said/15 decoration-said" },
   unclear: { label: "Unclear", help: "The client said something, but it could mean several things.", text: "text-lamp", mark: "bg-lamp/15 decoration-lamp decoration-wavy" },
-  missing: { label: "Missing", help: "The request never mentions it.", text: "text-gap", mark: "bg-gap/15 decoration-gap" },
+  missing: { label: "Missing", help: "On the website checklist, but not in the request.", text: "text-gap", mark: "bg-gap/15 decoration-gap" },
 };
 
 /** A different shape for each label, so colour is never the only signal. */

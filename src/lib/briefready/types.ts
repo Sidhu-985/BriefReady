@@ -36,7 +36,10 @@ export const Question = z.object({
   id: z.string(),
   field: FieldId,
   text: z.string(),
+  /** The answer can change the price or the date. Everything else is optional. */
   blocking: z.boolean(),
+  /** Goes in the message to the client. Reviews saved before this existed sent every question. */
+  send: z.boolean().default(true),
 });
 export type Question = z.infer<typeof Question>;
 
