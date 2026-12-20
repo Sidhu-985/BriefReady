@@ -15,7 +15,7 @@ function paced(inner: Model): Model {
   return {
     async json(args) {
       for (let attempt = 1; ; attempt++) {
-        await sleep(next - Date.now());
+        await sleep(Math.max(0, next - Date.now()));
         next = Date.now() + 4_300;
         try {
           return await inner.json(args);

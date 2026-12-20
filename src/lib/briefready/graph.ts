@@ -54,6 +54,8 @@ export async function reviewRequest(
 ): Promise<Review> {
   const step = (node: string, kind: TraceStep["kind"], message: string) => emit({ node, kind, message });
   let modelError = false;
+  /** Points whose quote never addresses the decision the model filed them under. */
+  const offTopic = new Set<string>();
 
   /* Tier 1: rules. Every request, no AI. */
   async function rules(s: S): Promise<Partial<S>> {
@@ -99,8 +101,10 @@ export async function reviewRequest(
       passed++;
       // The model may lower a status, never raise it.
       const doubt = v.status === "confirmed" ? point.unclear_reason : null;
+      const id = newId();
+      if (v.offTopic) offTopic.add(id);
       items = addItem(items, {
-        id: newId(), field: point.field, text: sentence(point.text.trim()), status: doubt ? "unclear" : v.status,
+        id, field: point.field, text: sentence(point.text.trim()), status: doubt ? "unclear" : v.status,
         quote: v.quote, span: v.span, why: v.why ?? doubt, doubt: v.doubt, source: "model",
       });
     }
@@ -148,6 +152,8 @@ export async function reviewRequest(
       if (items.some((i) => i.status === "unclear" && i.field === h.field && overlaps(i.span, h.span))) continue;
       items = [...items, { id: newId(), field: h.field, text: sentence(h.quote), status: "unclear", quote: h.quote, span: h.span, why: h.why, doubt: null, source: "rules" }];
     }
+    // "Online ordering" filed under Payments would hide that payments were never mentioned.
+    items = items.filter((i) => !offTopic.has(i.id) || !items.some((o) => o.field !== i.field && !offTopic.has(o.id) && overlaps(o.span, i.span)));
     if (found) step("Rules", "ok", `${plural(found, "fact")} ${s.modelUp ? "added that the model missed" : "quoted by pattern matching"}`);
     return { items };
   }
@@ -162,6 +168,7 @@ export async function reviewRequest(
         for (const a of answers) {
           if (!a.quote || !a.text || !asked.includes(a.field)) continue;
           const v = verify(s.text, { field: a.field, text: a.text, quote: a.quote });
+          if (v.ok && v.offTopic && items.some((i) => overlaps(i.span, v.span))) continue;
           if (v.ok) items = addItem(items, { id: newId(), field: a.field, text: sentence(a.text), status: v.status, quote: v.quote, span: v.span, why: v.why, doubt: v.doubt, source: "model" });
         }
       } catch {

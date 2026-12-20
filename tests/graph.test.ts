@@ -56,6 +56,16 @@ describe("agent graph", () => {
     expect(r.items.find((i) => i.quote === "ASAP")).toMatchObject({ status: "unclear" });
   });
 
+  it("keeps a decision missing when the model files another feature's words under it", async () => {
+    const r = await reviewRequest(REQ, fake(
+      { points: [point("payments", "Online ordering", "online ordering"), point("features", "Online ordering", "online ordering")] },
+      { answers: [{ field: "payments", text: "Online ordering", quote: "online ordering" }] },
+    ).model);
+    expect(r.items.filter((i) => i.field === "payments")).toMatchObject([{ status: "missing" }]);
+    expect(r.questions.some((q) => q.field === "payments")).toBe(true);
+    expect(r.items.find((i) => i.field === "features")).toMatchObject({ status: "confirmed" });
+  });
+
   it("falls back to rules when the model fails", async () => {
     const r = await reviewRequest(REQ, fake(new Error("down")).model);
     expect(r.mode).toBe("rules");

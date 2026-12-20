@@ -55,9 +55,18 @@ npm run dev
 
 ## Scores
 
-Rules only, 20 made-up requests: 0 unsupported Confirmed items, 0% false downgrades, 100% Missing recall, 100% of blocking gaps asked.
+20 made-up requests, measured on 20 December 2026.
 
-Read these with care. The requests and the rules were written together, so they show that nothing has broken, not how the product does on real messages. Agent-mode scores aren't measured yet.
+| | Target | Rules only | With AI |
+|---|---|---|---|
+| Unsupported Confirmed items | 0 | 0 of 64 | 0 of 73 |
+| False downgrades (settled, but not marked Confirmed) | 10% or less | 0% | 5.3% |
+| Missing decisions flagged | 80% or more | 100% | 98.9% |
+| Open decisions that change price or date, asked about | 100% | 100% | 100% |
+
+"With AI" is one run of the default model, with no request falling back to rules.
+
+Read these with care. The requests, labels and rules were written together, so they flatter the rules and don't show how the product does on real messages. The AI step is there for wording the rules don't know, such as "Content njan tharam" (I'll give the content).
 
 ## Privacy
 

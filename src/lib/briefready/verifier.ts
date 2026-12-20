@@ -164,7 +164,7 @@ function hedge(text: string, span: Span): Hedge | null {
 export type Verdict =
   | { ok: false; reason: "not-found" }
   | { ok: false; reason: "unsupported"; span: Span; quote: string; words: string[] }
-  | { ok: true; status: Extract<Status, "confirmed" | "unclear">; span: Span; quote: string; why: string | null; doubt: Item["doubt"] };
+  | { ok: true; status: Extract<Status, "confirmed" | "unclear">; span: Span; quote: string; why: string | null; doubt: Item["doubt"]; offTopic: boolean };
 
 /**
  * The only function allowed to produce "confirmed".
@@ -179,22 +179,21 @@ export function verify(request: string, claim: { field: FieldId; text: string; q
   const words = unsupportedWords(claim.text, quote, claim.field);
   if (words.length > 0) return { ok: false, reason: "unsupported", span, quote, words };
 
-  const unclear = (why: string, doubt: Item["doubt"] = null): Verdict => ({ ok: true, status: "unclear", span, quote, why, doubt });
+  const evidence = decision(claim.field)?.evidence;
+  const settles = !evidence || evidence.test(quote);
+  const unclear = (why: string, doubt: Item["doubt"] = null, offTopic = false): Verdict => ({ ok: true, status: "unclear", span, quote, why, doubt, offTopic });
 
   const hedges = spans.map((s) => hedge(request, s));
   const first = hedges.find((h) => h !== null);
   if (first) {
-    if (hedges.includes(null)) return unclear("The client asks for this in one place and takes it back in another.", "mixed");
+    if (hedges.includes(null)) return unclear("The client asks for this in one place and takes it back in another.", "mixed", !settles);
     return first.kind === "no"
-      ? unclear(`The client seems to rule this out ("${first.word}"). Check before you leave it out.`, "no")
+      ? unclear(`The client seems to rule this out ("${first.word}"). Check before you leave it out.`, "no", !settles)
       : unclear(`The client isn't decided ("${first.word}").`, "maybe");
   }
   const vague: VagueHit | undefined = findVague(quote)[0];
   if (vague) return unclear(vague.why);
 
-  const evidence = decision(claim.field)?.evidence;
-  if (evidence && !evidence.test(quote)) {
-    return unclear("These words are in the request, but they don't settle this decision.");
-  }
-  return { ok: true, status: "confirmed", span, quote, why: null, doubt: null };
+  if (!settles) return unclear("These words are in the request, but they don't settle this decision.", null, true);
+  return { ok: true, status: "confirmed", span, quote, why: null, doubt: null, offTopic: false };
 }
