@@ -64,6 +64,7 @@ export function ItemRow({ item, active, onActive, onText, onStatus, onField, onR
           </select>
           <RemoveButton label={`Remove ${item.text || "this point"}`} onClick={onRemove} />
         </div>
+        {item.reply?.question && !item.text.startsWith(item.reply.question) && <p className="mt-0.5 text-sm text-dim">You asked: {item.reply.question}</p>}
         {item.quote && <p className="mt-0.5 font-theirs text-dim italic">&ldquo;{item.quote}&rdquo;</p>}
         {item.why && <p className="mt-0.5 text-sm">{item.why}</p>}
         {item.status !== "missing" && (
@@ -76,6 +77,7 @@ export function ItemRow({ item, active, onActive, onText, onStatus, onField, onR
             ) : (
               fieldLabel(item.field)
             )}
+            {item.reply && <span className="rounded-full border border-said/50 px-2 text-xs leading-5 text-said">From {item.reply.n ? `reply ${item.reply.n + 1}` : "the reply"}</span>}
             <span className={`rounded-full border px-2 text-xs leading-5 ${item.source === "user" ? "border-lamp/50 text-lamp" : "border-line"}`}>{addedByUser ? "Added by you" : FOUND[item.source]}</span>
           </p>
         )}

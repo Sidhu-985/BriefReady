@@ -151,7 +151,9 @@ export function readStance(text: string, field: FieldId, [start, end]: Span): St
 }
 
 /** Is this point something to leave out? "later": leave it out of this version. Works on the text, so manual edits count too. */
-export function leftOut(point: { field: FieldId; text: string }): "no" | "later" | null {
+export function leftOut(point: { field: FieldId; text: string; source?: string; reply?: { question: string | null; out: boolean } }): "no" | "later" | null {
+  // "Should customers be able to cancel? No" was judged when the reply was read. Reading it again would misjudge the question.
+  if (point.reply?.question && point.source !== "user") return point.reply.out ? "no" : null;
   const s = readStance(point.text, point.field, [0, point.text.length]);
   if (s.kind === "later") return "later";
   if (s.kind !== "no" || !s.clear) return null;
@@ -164,8 +166,9 @@ export function wantedPart(text: string): string {
 }
 
 /** Ruling out a login doesn't say what the site must do. Ruling out online payments does settle payments. */
-export function settlesDecision(point: { field: FieldId; text: string }): boolean {
+export function settlesDecision(point: Parameters<typeof leftOut>[0]): boolean {
   if (point.field !== "pages" && point.field !== "features") return true;
+  if (point.reply?.question && point.source !== "user") return !point.reply.out;
   const out = leftOut(point);
   return !out || (out === "no" && wantedPart(point.text) !== "");
 }

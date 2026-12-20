@@ -19,6 +19,7 @@ const asFact = (i: Item) => (/^(?:i|i'll|we|we'll|my|our)\b/i.test(i.text.trim()
 /** Ruled-out points say so in plain English, whatever language the client used. */
 function asLine(i: Item): string {
   const out = leftOut(i);
+  if (i.reply?.question && i.source !== "user") return i.text.trim();
   const note = out === "later" ? " (not in this version)" : out === "no" && !wantedPart(i.text) ? " (not part of the work)" : "";
   return asFact(i) + note + (i.source === "user" ? " (added by us)" : "");
 }
@@ -48,6 +49,13 @@ export function buildBrief(items: Item[], update = false): BriefSection[] {
   });
 }
 
+/** "Yes, UPI and card" needs its heading to make sense in a list of tasks. */
+function answerAsTask(i: Item): string {
+  const text = i.text.trim();
+  if (text.startsWith(i.reply!.question!) || i.field === "features" || i.field === "other") return text;
+  return `${fieldLabel(i.field)}: ${text.replace(/^(?:yes|yeah|yep|ok(?:ay)?)[\s,.!-]+/i, "")}`;
+}
+
 /** Deliverables: confirmed things that can be handed over and ticked off. Never something the client ruled out or put off. */
 export function buildChecklist(items: Item[]): string[] {
   const deliverable: FieldId[] = ["pages", "features", "payments", "other"];
@@ -56,6 +64,7 @@ export function buildChecklist(items: Item[]): string[] {
     .filter((i) => i.status === "confirmed" && deliverable.includes(i.field) && i.text.trim())
     .map((i) => {
       const out = leftOut(i);
+      if (i.reply?.question && i.source !== "user") return out ? "" : answerAsTask(i);
       if (!out) return i.text.trim();
       return out === "later" || i.field === "payments" ? "" : wantedPart(i.text);
     })
@@ -146,8 +155,9 @@ export function briefToText(doc: BriefDoc): string {
   return [doc.title, ...body, `DELIVERABLES CHECKLIST\n${tasks}`].join("\n\n") + "\n";
 }
 
-export function questionsToMessage(questions: Question[]): string {
+export function questionsToMessage(questions: Question[], followUp = false): string {
   const lines = questions.filter((q) => q.text.trim()).map((q, i) => `${i + 1}. ${q.text.trim()}`);
+  if (followUp) return `Thanks, that helps! ${lines.length === 1 ? "One thing is" : "A few things are"} still open:\n\n${lines.join("\n")}\n\nShort answers are fine. Thank you!`;
   return `Hi! Thanks for the details. Before I start, I need a few answers so I can give you the right price and date:\n\n${lines.join("\n")}\n\nShort answers are fine. Thank you!`;
 }
 

@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { buildScope, scopeToMarkdown, scopeToText } from "@/lib/briefready/agreement";
 import { fieldLabel } from "@/lib/briefready/checklist";
 import { TBC, briefToMarkdown, briefToText, buildBrief, buildChecklist, planQuestions, questionsToMessage } from "@/lib/briefready/compose";
+import type { ReplyResult } from "@/lib/briefready/reply";
 import { stillFits } from "@/lib/briefready/specific";
-import type { Item, Question, Review, Status } from "@/lib/briefready/types";
+import type { Item, Question, Review, Status, TraceStep } from "@/lib/briefready/types";
 import type { Edits, Saved } from "@/lib/saved-review";
 import { CopyButton } from "./copy-button";
 import { Highlighted } from "./highlighted";
 import { ItemRow, RemoveButton, STATUS_ORDER, inputStyle } from "./item-row";
+import { ReplyBox } from "./reply-box";
 import { STATUS } from "./status";
 import { TraceLine } from "./trace-line";
 
@@ -22,10 +25,11 @@ const smallButton = "rounded-lg border border-line px-3 py-1.5 text-sm font-medi
 const newId = () => crypto.randomUUID().slice(0, 8);
 const focusSoon = (id: string) => setTimeout(() => document.getElementById(id)?.focus(), 0);
 
-type Props = { saved: Saved; onChange: (review: Review, edits: Edits) => void; onBack: () => void };
+type Props = { saved: Saved; onChange: (review: Review, trace: TraceStep[], edits: Edits) => void; onBack: () => void };
 
 export function Workspace({ saved, onChange, onBack }: Props) {
-  const { review } = saved;
+  // The request, replies and scan settings. Points and questions are edited below.
+  const [review, setReview] = useState(saved.review);
   const [items, setItems] = useState(review.items);
   const [allQuestions, setQuestions] = useState(review.questions);
   // A question about a point you removed or ruled out is hidden, and returns if you undo that.
@@ -37,6 +41,9 @@ export function Workspace({ saved, onChange, onBack }: Props) {
   const [title, setTitle] = useState(saved.edits?.title ?? "Website project brief (draft)");
   const [tab, setTab] = useState<Tab>("points");
   const [active, setActive] = useState<string | null>(null);
+  const [trace, setTrace] = useState(saved.trace);
+  const [lastReply, setLastReply] = useState<ReplyResult | null>(null);
+  const undo = useRef<(() => void) | null>(null);
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
   const sections = useMemo(
@@ -44,6 +51,9 @@ export function Workspace({ saved, onChange, onBack }: Props) {
     [items, sectionEdits, review.update],
   );
   const checklist = checklistEdit ?? buildChecklist(items);
+  // "2. yes" points at the list the client saw, which may not be the list on screen now.
+  const asked = (review.sent ?? []).map((id) => allQuestions.find((q) => q.id === id)).filter((q): q is Question => !!q);
+  const scope = buildScope(title.replace(/ ?\(draft\)$/i, "").replace(/\bbrief\b/i, "scope"), items, questions);
   const doc = { title, sections, checklist: checklist.filter((c) => c.trim()), questions: sending };
   const count = (s: Status) => items.filter((i) => i.status === s).length;
 
@@ -53,8 +63,8 @@ export function Workspace({ saved, onChange, onBack }: Props) {
     save.current = onChange;
   });
   useEffect(() => {
-    save.current({ ...review, items, questions: allQuestions }, { title, sections: sectionEdits, checklist: checklistEdit, ticked: [...ticked] });
-  }, [review, items, allQuestions, title, sectionEdits, checklistEdit, ticked]);
+    save.current({ ...review, items, questions: allQuestions }, trace, { title, sections: sectionEdits, checklist: checklistEdit, ticked: [...ticked] });
+  }, [review, trace, items, allQuestions, title, sectionEdits, checklistEdit, ticked]);
 
   function saveItems(next: Item[]) {
     // Questions follow the labels: answered ones go, new gaps appear, your wording stays.
@@ -89,6 +99,32 @@ export function Workspace({ saved, onChange, onBack }: Props) {
     setQuestions([...allQuestions, { id, field: "other", text: "", blocking: false, send: true }]);
     focusSoon(`question-${id}`);
   }
+  function takeReply(result: ReplyResult) {
+    const before = { review, items, allQuestions, sectionEdits, checklistEdit, trace };
+    undo.current = () => {
+      setReview(before.review);
+      setItems(before.items);
+      setQuestions(before.allQuestions);
+      setSectionEdits(before.sectionEdits);
+      setChecklistEdit(before.checklistEdit);
+      setTrace(before.trace);
+      setLastReply(null);
+    };
+    const next = result.review;
+    setReview({ ...next, sent: undefined });
+    setItems(next.items);
+    setQuestions(next.questions);
+    setTrace([...trace, ...result.trace]);
+    // A section you rewrote by hand would hide the client's new answer, so it goes back to the generated text.
+    setSectionEdits(Object.fromEntries(Object.entries(sectionEdits).filter(([f]) => !result.fields.some((x) => x === f))));
+    if (checklistEdit) {
+      const had = buildChecklist(items);
+      setChecklistEdit([...checklistEdit, ...buildChecklist(next.items).filter((t) => !had.includes(t))]);
+    }
+    setLastReply(result);
+  }
+  const rememberSent = () => setReview({ ...review, sent: sending.map((q) => q.id) });
+  const message = () => questionsToMessage(sending, !!review.replies?.length);
   function moveTab(e: KeyboardEvent) {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -111,7 +147,7 @@ export function Workspace({ saved, onChange, onBack }: Props) {
         <button type="button" onClick={onBack} className="underline decoration-line underline-offset-4 hover:decoration-lamp">Review another request</button>
         <div className="flex flex-wrap gap-3 sm:ml-auto">
           <CopyButton label="Copy brief" getText={() => briefToText(doc)} />
-          <CopyButton label="Copy message for client" getText={() => questionsToMessage(sending)} disabled={sending.length === 0} primary />
+          <CopyButton label="Copy message for client" getText={message} onCopied={rememberSent} disabled={sending.length === 0} primary />
         </div>
       </header>
 
@@ -125,12 +161,20 @@ export function Workspace({ saved, onChange, onBack }: Props) {
         <section aria-labelledby="original" className="rounded-2xl bg-panel p-5 lg:sticky lg:top-5">
           <h2 id="original" className="font-semibold">What the client wrote</h2>
           <div className="mt-3 max-h-[60vh] overflow-y-auto font-theirs text-lg leading-loose whitespace-pre-wrap">
-            <Highlighted text={review.request} items={items} active={active} onActive={setActive} />
+            <Highlighted text={review.request} items={items.filter((i) => !i.reply)} active={active} onActive={setActive} />
           </div>
-          {saved.trace.length > 0 && (
+          {review.replies?.map((r, n) => (
+            <div key={n} className="mt-5 border-t border-line pt-4">
+              <h3 className="font-semibold">{n ? `Reply ${n + 1}` : "Their reply"}</h3>
+              <div className="mt-2 max-h-[40vh] overflow-y-auto font-theirs text-lg leading-loose whitespace-pre-wrap">
+                <Highlighted text={r} items={items.filter((i) => i.reply?.n === n)} active={active} onActive={setActive} />
+              </div>
+            </div>
+          ))}
+          {trace.length > 0 && (
             <details className="mt-5 border-t border-line pt-4 text-sm">
               <summary className="font-medium">How this was checked</summary>
-              <ol className="mt-2 space-y-1">{saved.trace.map((s, i) => <TraceLine key={i} step={s} />)}</ol>
+              <ol className="mt-2 space-y-1">{trace.map((s, i) => <TraceLine key={i} step={s} />)}</ol>
             </details>
           )}
         </section>
@@ -241,6 +285,21 @@ export function Workspace({ saved, onChange, onBack }: Props) {
                   <CopyButton label="Copy brief as text" getText={() => briefToText(doc)} primary />
                   <CopyButton label="Copy as Markdown" getText={() => briefToMarkdown(doc)} />
                 </div>
+
+                <section aria-labelledby="scope" className="mt-10 rounded-2xl bg-panel p-5">
+                  <h2 id="scope" className="text-xl font-bold">Scope to agree with the client</h2>
+                  <p className={scope.openEssentials ? "text-lamp" : "text-said"}>
+                    {scope.openEssentials
+                      ? `Draft: ${scope.openEssentials} ${scope.openEssentials === 1 ? "decision" : "decisions"} that can change the price or date still open.`
+                      : "Ready to send. Every price and date decision is settled."}
+                  </p>
+                  <p className="mt-1 text-sm text-dim">Built from your points, with the client&apos;s words as proof. Edits made in the brief above don&apos;t change it.</p>
+                  <pre className="mt-4 max-h-96 overflow-y-auto font-sans break-words whitespace-pre-wrap">{scopeToText(scope, items)}</pre>
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    <CopyButton label="Copy scope" getText={() => scopeToText(scope, items)} primary />
+                    <CopyButton label="Copy scope as Markdown" getText={() => scopeToMarkdown(scope, items)} />
+                  </div>
+                </section>
               </div>
             )}
 
@@ -290,10 +349,11 @@ export function Workspace({ saved, onChange, onBack }: Props) {
                   <h2 id="message" className="text-xl font-bold">Message for the client</h2>
                   <p className="text-sm text-dim">Paste it into WhatsApp or email. Only ticked questions are included.</p>
                   {sending.length > 0
-                    ? <p className="mt-4 break-words whitespace-pre-wrap">{questionsToMessage(sending)}</p>
+                    ? <p className="mt-4 break-words whitespace-pre-wrap">{message()}</p>
                     : <p className="mt-4 text-lamp">Tick at least one question to build the message.</p>}
-                  <div className="mt-5"><CopyButton label="Copy message" getText={() => questionsToMessage(sending)} disabled={sending.length === 0} primary /></div>
+                  <div className="mt-5"><CopyButton label="Copy message" getText={message} onCopied={rememberSent} disabled={sending.length === 0} primary /></div>
                 </section>
+                <ReplyBox review={{ ...review, items, questions: allQuestions }} sent={asked.length ? asked : sending} last={lastReply} onResult={takeReply} onUndo={() => undo.current?.()} />
               </div>
             )}
           </div>

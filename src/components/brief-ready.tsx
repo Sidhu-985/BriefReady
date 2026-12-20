@@ -96,7 +96,7 @@ export function BriefReady() {
       <Workspace
         key={open.review.items[0]?.id}
         saved={open}
-        onChange={(review, edits) => writeSaved({ ...open, review, edits })}
+        onChange={(review, trace, edits) => writeSaved({ review, trace, edits })}
         onBack={() => {
           change(open.review.request);
           setOpen(null);

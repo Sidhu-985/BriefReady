@@ -39,6 +39,12 @@ describe("agent graph", () => {
     expect(steps.filter((s) => s === "Quote Verifier:warn")).toHaveLength(1);
   });
 
+  it("asks about a maybe once, even when the model files it twice", async () => {
+    const text = "Website for my bakery with online ordering. Maybe a blog later.";
+    const r = await reviewRequest(text, fake({ points: [point("pages", "Blog", "blog"), point("features", "Maybe a blog later", "Maybe a blog later")] }).model);
+    expect(r.questions.filter((q) => q.text.includes("blog"))).toHaveLength(1);
+  });
+
   it("never shows an invented requirement as a fact, even if the model repeats it", async () => {
     const lie = { points: [point("budget", "Rs 50,000", "budget of Rs 50,000")] };
     const r = await reviewRequest(REQ, fake(lie, lie).model);

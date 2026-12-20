@@ -9,6 +9,8 @@ Built solo by Sidharth Sunil (team Coconut) for CodeWarriors India 2026, Agentic
 - **Grounded review.** Each point is Confirmed, Unclear or Missing. Confirmed and Unclear points show the exact quote, highlighted in the original message.
 - **Editable brief and checklist.** Built by a template from confirmed points only. Everything else reads "To be confirmed". Copies as text or Markdown.
 - **Client questions.** Every open decision gets one. "Ask before you quote" holds the ones that change price or date. "Optional" holds the rest, with up to 3 AI suggestions about this project ("Should bookings close when a batch is full?"). Ticked questions become one message to copy, with a preview.
+- **Client replies.** Paste what the client wrote back. Each answer is matched to its question and quoted, then settles the point, stays Unclear ("maybe 20k", "you decide") or is asked again. If the reply contradicts the first message, both stay open and the client is asked which is right. A reply can be undone.
+- **Scope to agree.** Built by a template from confirmed points, each with the client's words and where they came from. It reads "Draft" until every price and date decision is settled.
 - **Where each point came from.** Points are marked "Found by AI", "Found by rules" or changed by you.
 - **Exclusions.** "No online payments" is a confirmed decision. The brief says it's not part of the work, and it never appears as a deliverable. "Not for now" and "in phase two" are kept as not in this version.
 - Vague words light up while you type, in English, Hinglish and Manglish.
@@ -42,6 +44,17 @@ A quote passes the verifier when it:
 
 Core code is in `src/lib/briefready`. Start with `verifier.ts`, `stance.ts` (yes, no, not now or undecided) and `graph.ts`.
 
+### When the client replies
+
+`reply.ts` makes one AI call. The AI only says which words answer which question. Code then:
+
+1. finds those words in the reply, or drops the answer
+2. uses the client's own numbering when they wrote "1. yes 2. 25k"
+3. decides if the answer settles the question. A plain "yes" can't answer "which pages?", and a date or an amount has to be there. Conditions, deferrals and instructions aimed at an AI never confirm anything
+4. compares the reply with earlier points, so a new budget or a dropped feature is noticed
+
+Without a model, numbered replies still work.
+
 ## Run it
 
 ```
@@ -55,6 +68,8 @@ npm run dev
 | `npm test` | Unit tests, agent graph tests with a fake model, and the labelled set |
 | `npm run eval` | Scores 32 labelled requests, rules only |
 | `npm run eval -- --ai` | Same set through the full agent graph. Needs a key |
+| `npx tsx --env-file=.env.local eval/reply.ts` | Scores 12 client replies. Add `--held-out` for the other 8 |
+| `npx tsx eval/blind.ts` | The blind test on real briefs. Not run yet, see `eval/BLIND.md` |
 | `npm run eval:scope` | Labels 40 messages as related, unsure or unrelated. Needs a key |
 
 ## Scores
@@ -72,6 +87,17 @@ npm run dev
 "With AI" is one run, with no request falling back to rules. The main model hit its daily limit during the run, so some answers came from the backup model. Three changes came after it: project questions need a feature to hang on, "pay at the studio" stays with "no online payments", and questions are grouped with none dropped. The tests and the rules-only score were run again after all three.
 
 **Rules only misses its false-downgrade target.** It misses unusual wording, mostly in the messages we didn't write. That is the gap the AI step fills.
+
+**Client replies:** the pairs are in `eval/replies.ts`.
+
+| 20 made-up request and reply pairs, with AI | Target | Result |
+|---|---|---|
+| Answers moved to Confirmed | 80% or more | 62 of 62 |
+| Points wrongly marked Confirmed | 0 | 0 of 65 |
+| Unanswered or undecided questions kept open | | 23 of 23 |
+| Changes of mind caught | | 3 of 3 |
+
+These are the final code's scores, after fixes. Eight of the 20 pairs were written and labelled after the first fixes, to check for tuning. On their first run all 25 clear answers settled, but 3 soft ones were wrongly confirmed, such as "not compulsory" and "if it is under 30k". Those are fixed, so the final scores are no longer a fresh test. The backup AI model answered these runs, and results can vary from run to run.
 
 **Scope check:** 40 messages in English, Hinglish and Manglish. Both models labelled all 40 as expected: 0 of 26 possible clients were stopped, and 0 of 14 unrelated messages got through.
 
@@ -115,6 +141,8 @@ A review usually takes 3 model calls. The Gemini free tier allows 15 calls a min
 
 ## Known limits
 
+- A reply without numbers needs the AI step. Unusual ways of saying "maybe" can still slip through, so read the result before you send the scope.
+- The scope isn't a contract, and questions to the client are in English only.
 - The scope check needs the AI step. In rules-only mode nothing is stopped, only noted.
 - Questions about a specific project need the AI step. A rules-only review asks the checklist questions.
 - A clear "no" is recognised from common English, Hinglish and Manglish phrasing. Unusual phrasing stays Unclear, which asks the client.
@@ -125,8 +153,10 @@ A review usually takes 3 model calls. The Gemini free tier allows 15 calls a min
 
 ## Planned for Round 3
 
-1. **Client-reply loop:** paste the client's answers and points move to Confirmed with new verified quotes.
-2. **Measured reliability:** 30+ labelled requests including real anonymised ones, with published agent-mode scores.
+The client-reply loop was planned for Round 3 and is already built.
+
+1. **Blind test on real briefs:** 30 or more, with permission, against normal ChatGPT. Compare critical gaps missed, points wrongly confirmed and time to send. The rules and scripts are in `eval/BLIND.md`.
+2. **The client's language:** send questions in Hinglish or Manglish when the client writes that way, and test a stronger model on the messages the current one gets wrong.
 3. **More project types:** app, e-commerce and branding checklists.
 
 ## Built with

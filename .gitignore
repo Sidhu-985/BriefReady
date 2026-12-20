@@ -43,3 +43,6 @@ next-env.d.ts
 
 # raw eval output
 /eval/last-*
+
+# real client briefs for the blind test
+/eval/blind-data/

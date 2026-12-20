@@ -29,6 +29,14 @@ export const Item = z.object({
   /** Why the item is unclear or missing. */
   why: z.string().nullable(),
   source: z.enum(["model", "rules", "user"]),
+  /** Set when the words come from a reply, not the first message. `n` is the reply, and `span` points into it. */
+  reply: z.object({
+    n: z.number().int().nonnegative(),
+    /** What was asked. "Yes" proves nothing without it. */
+    question: z.string().nullable(),
+    /** The answer rules something out. */
+    out: z.boolean(),
+  }).optional(),
 });
 export type Item = z.infer<typeof Item>;
 
@@ -65,6 +73,10 @@ export const Review = z.object({
   notice: z.string().nullable(),
   items: z.array(Item),
   questions: z.array(Question),
+  /** What the client wrote back, oldest first. */
+  replies: z.array(z.string()).optional(),
+  /** Question ids in the order they were copied, so "2. yes" finds its question. */
+  sent: z.array(z.string()).optional(),
 });
 export type Review = z.infer<typeof Review>;
 

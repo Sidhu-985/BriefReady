@@ -46,6 +46,9 @@ function newId() {
 function addItem(items: Item[], next: Item): Item[] {
   // "Blog in phase two" filed under both pages and features is still one thing to leave out.
   if (next.status === "confirmed" && leftOut(next) && items.some((i) => i.field !== next.field && i.status === "confirmed" && leftOut(i) && i.span?.join() === next.span?.join())) return items;
+  // "Maybe a blog" under both pages and features would be asked about twice.
+  const listed = (i: Item) => i.status === "unclear" && i.doubt === "maybe" && ["pages", "features", "other"].includes(i.field);
+  if (listed(next) && items.some((i) => i.field !== next.field && listed(i) && overlaps(i.span, next.span))) return items;
   const twin = items.findIndex(
     (i) => i.field === next.field &&
       (overlaps(i.span, next.span) || (i.status === next.status && i.text.toLowerCase() === next.text.toLowerCase())),
