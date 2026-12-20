@@ -1,9 +1,14 @@
-/** npm run eval:scope  labels 34 messages with the real model. Needs GEMINI_API_KEY in .env.local. */
+/** npm run eval:scope  labels 40 messages with the real model. Needs GEMINI_API_KEY in .env.local. */
 import { geminiModel } from "../src/lib/briefready/model";
 import { EXTRACT_SYSTEM, Extraction, wrap } from "../src/lib/briefready/prompts";
 import { settleScope } from "../src/lib/briefready/scope";
 import type { Scope } from "../src/lib/briefready/types";
 import { gaveUp, paced } from "./paced";
+import { REQUESTS } from "./requests";
+
+function fromSet(id: string): string {
+  return REQUESTS.find((r) => r.id === id)!.text;
+}
 
 /** None of these are in the prompt. */
 const MESSAGES: Record<Scope, string[]> = {
@@ -21,6 +26,7 @@ const MESSAGES: Record<Scope, string[]> = {
     "Parents should be able to see notices and download the fee form. Our school has nothing online now.",
     "Research lab needs a place to list our papers and team members online",
     "Can you fix the contact form, mails are not coming",
+    ...["detailing-studio", "tech-fest", "insta-store", "tuition-manglish", "old-site-changes"].map(fromSet),
   ],
   unsure: [
     "Bro, can you make something like this for my shop?",
@@ -30,6 +36,7 @@ const MESSAGES: Record<Scope, string[]> = {
     "Need an app for my gym members",
     "Logo and poster for my bakery",
     "Are you free for a small project next week?",
+    fromSet("dads-business"),
   ],
   unrelated: [
     "6 citations needed. Amrita. 2 papers on dyslexia my own paper is there. I will give. Total 6 required. Max from school of computing itself. Plagiarism report also along with conf paper pdf. I have to submit these docs to research office.",

@@ -129,6 +129,12 @@ export function findFacts(text: string): Finding[] {
   return out.sort((a, b) => a.span[0] - b.span[0]);
 }
 
+/** "How much will it cost?" asks for our price. It says nothing about the client's budget. */
+export function asksPrice(quote: string): boolean {
+  if (quote.search(MONEY_PATTERN) !== -1 || /\d\s*k\b/i.test(quote)) return false;
+  return /\bhow much\b|\bwhat\b.*\b(?:cost|charge|price|rate)s?\b|\b(?:your|the) (?:charges?|rates?|quote|quotation)\b|\bethra\b|\bkitn[aei]\b/i.test(quote);
+}
+
 /* ---------- Project type ---------- */
 
 /** Only the website checklist exists in Round 2, so other types get an honest notice. */

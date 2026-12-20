@@ -10,10 +10,12 @@ export type Score = {
   settled: number; downgraded: string[];
   expectedMissing: number; foundMissing: number; notFlagged: string[];
   blockingOpen: number; blockingAsked: number;
+  /** Questions the client shouldn't get, such as "which pages?" for a small fix. */
+  pointless: string[];
 };
 
 export function score(label: Labelled, review: Review): Score {
-  const s: Score = { confirmed: 0, unsupported: [], settled: 0, downgraded: [], expectedMissing: 0, foundMissing: 0, notFlagged: [], blockingOpen: 0, blockingAsked: 0 };
+  const s: Score = { confirmed: 0, unsupported: [], settled: 0, downgraded: [], expectedMissing: 0, foundMissing: 0, notFlagged: [], blockingOpen: 0, blockingAsked: 0, pointless: [] };
   const banned = label.never.flatMap((n) => {
     const at = locateAll(label.text, n);
     if (!at.length) throw new Error(`${label.id}: "${n}" is not in the request`);
@@ -43,6 +45,7 @@ export function score(label: Labelled, review: Review): Score {
     s.blockingOpen++;
     if (review.questions.some((q) => q.field === d.id && decision(q.field)?.blocking)) s.blockingAsked++;
   }
+  s.pointless = (label.notAsked ?? []).filter((f) => review.questions.some((q) => q.field === f)).map((f) => `${label.id}: ${f}`);
   return s;
 }
 
@@ -54,6 +57,7 @@ export function total(scores: Score[]) {
     downgraded: scores.flatMap((s) => s.downgraded),
     falseDowngradeRate: sum((s) => s.downgraded.length) / sum((s) => s.settled),
     missingRecall: sum((s) => s.foundMissing) / sum((s) => s.expectedMissing),
+    pointless: scores.flatMap((s) => s.pointless),
     notFlagged: scores.flatMap((s) => s.notFlagged),
     blockingCoverage: sum((s) => s.blockingAsked) / Math.max(1, sum((s) => s.blockingOpen)),
   };

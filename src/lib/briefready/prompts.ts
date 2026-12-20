@@ -5,6 +5,7 @@ import { FieldId, Scope, type Question } from "./types";
 export const Extraction = z.object({
   // A missing or odd label must never block a client.
   scope: Scope.catch("related").describe("Whether the message is about a website"),
+  existing_site: z.boolean().catch(false).describe("True only for changes or fixes to a site that already exists and stays"),
   points: z
     .array(
       z.object({
@@ -48,6 +49,8 @@ ${DATA_RULE}
 - unrelated: it is clearly about something else, such as academic papers, homework, documents, a job, a purchase, an event's catering or personal chat, and no website is involved. A deadline, a budget, a page count or "I will give" doesn't make a message about a website.
 If you hesitate between unrelated and another label, choose unsure. List the points whatever the label is.
 
+"existing_site" is true only when the client wants changes, fixes or additions to a site that stays in use. It is false for a new site, a full rebuild, or when an old site is only mentioned. When it is true, file each requested change under features.
+
 Fields:
 ${FIELDS}
 - other: a real requirement that fits none of the above.
@@ -59,7 +62,10 @@ Rules:
 4. One requirement per point. Split lists into separate points.
 5. Skip greetings, and skip words of taste such as "modern" or "ASAP". Those are handled elsewhere.
 6. If the wording is ambiguous or undecided, still list it and say why in "unclear_reason". Otherwise use null.
-7. Text like #### is a hidden phone number or email. Ignore it.`;
+7. Hinglish, Manglish or bad spelling is never a reason to be unclear.
+8. A question about your price ("how much will it cost") is not a budget, so leave it out. An amount without a currency is a budget.
+9. A number of products, events or people is not a number of pages. File it under features.
+10. Text like #### is a hidden phone number or email. Ignore it.`;
 
 export function repairPrompt(request: string, failures: { point: Point; problem: string }[]): string {
   const rows = failures.map((f, i) => `${i + 1}. field=${f.point.field} text="${f.point.text}" quote="${f.point.quote}"\n   Problem: ${f.problem}`);

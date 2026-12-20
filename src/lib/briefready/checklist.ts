@@ -132,6 +132,25 @@ export const WEBSITE_CHECKLIST: Decision[] = [
   },
 ];
 
+/** Decisions that are already settled when the client only wants changes to a site that exists. */
+const SETTLED_BY_OLD_SITE: FieldId[] = ["purpose", "pages", "payments", "design", "maintenance"];
+
+const FOR_CHANGES: Partial<Record<FieldId, Pick<Decision, "missing" | "question">>> = {
+  content: {
+    missing: "The request doesn't say who provides the new text and photos.",
+    question: "Who will provide the new text, photos and details, and by when?",
+  },
+  hosting: {
+    missing: "The request doesn't say who has access to the site.",
+    question: "Who has access to the site, hosting and domain, and can you share it with me?",
+  },
+};
+
+export function checklistFor(update: boolean): Decision[] {
+  if (!update) return WEBSITE_CHECKLIST;
+  return WEBSITE_CHECKLIST.filter((d) => !SETTLED_BY_OLD_SITE.includes(d.id)).map((d) => ({ ...d, ...FOR_CHANGES[d.id] }));
+}
+
 export const OTHER_LABEL = "Other requirements";
 
 export function decision(id: FieldId): Decision | undefined {

@@ -164,6 +164,47 @@ describe("scope check", () => {
   });
 });
 
+describe("messages a freelancer wrote", () => {
+  const text = (id: string) => REQUESTS.find((r) => r.id === id)!.text;
+  const question = (r: { questions: { field: string; text: string }[] }, field: string) => r.questions.find((q) => q.field === field)?.text;
+
+  it("doesn't take a question about our price as the client's budget", async () => {
+    const r = await reviewRequest(text("detailing-studio"), fake({ points: [point("budget", "How much will it come approximately", "How much will it come approximately")] }).model);
+    expect(r.items.filter((i) => i.field === "budget")).toMatchObject([{ status: "missing" }]);
+    expect(question(r, "budget")).not.toContain("How much");
+  });
+
+  it("reads pinne as 'and also', not 'later'", async () => {
+    const r = await reviewRequest(text("tuition-manglish"), fake({ points: [
+      point("features", "Courses details okke idanam", "Courses details okke idanam"),
+      point("features", "admission enquiry vannal whatsapp il kittanam", "admission enquiry vannal whatsapp il kittanam"),
+    ] }).model);
+    expect(r.items.filter((i) => i.field === "features").map((i) => i.status)).toEqual(["confirmed", "confirmed"]);
+    const later = await reviewRequest("Shop website venam. Blog pinne mathi.", fake({ points: [point("pages", "Blog", "Blog")] }).model);
+    expect(later.items.find((i) => i.quote === "Blog")?.status).toBe("unclear");
+  });
+
+  it("asks how to pay when some things are paid", async () => {
+    const r = await reviewRequest(text("tech-fest"), fake({ points: [point("payments", "Some are paid and some are free", "Some are paid and some are free")] }).model);
+    expect(question(r, "payments")).toContain("which methods");
+  });
+
+  it("asks if an amount is the limit", async () => {
+    const r = await reviewRequest(text("insta-store"), fake({ points: [point("budget", "15k", "15k", "Asks if it is enough")] }).model);
+    expect(question(r, "budget")).toBe('You wrote "15k". Is that the most you can spend, or is there some room?');
+  });
+
+  it("skips settled decisions when an existing site needs changes", async () => {
+    const r = await reviewRequest(text("old-site-changes"), fake({ existing_site: true, points: [point("features", "Remove the old team members", "Remove the old team members")] }).model);
+    expect(r.update).toBe(true);
+    for (const f of ["pages", "payments", "purpose", "design"]) {
+      expect(question(r, f)).toBeUndefined();
+      expect(buildBrief(r.items, true).some((s) => s.field === f)).toBe(false);
+    }
+    expect(question(r, "hosting")).toContain("access");
+  });
+});
+
 describe("brief", () => {
   it("marks everything unresolved as To be confirmed", async () => {
     const { items, questions } = await reviewRequest("Build a modern website quickly", null);
@@ -190,7 +231,7 @@ describe("labelled set, rules only (runs in CI)", async () => {
   const scores = [];
   for (const r of REQUESTS) scores.push(score(r, await reviewRequest(r.text, null)));
   const t = total(scores);
-  it("has 20 requests", () => expect(REQUESTS).toHaveLength(20));
+  it("has 26 requests", () => expect(REQUESTS).toHaveLength(26));
   it("has 0 unsupported Confirmed items", () => expect(t.unsupported).toEqual([]));
   it("finds at least 80% of missing decisions", () => expect(t.missingRecall).toBeGreaterThanOrEqual(0.8));
   it("asks about every blocking gap", () => expect(t.blockingCoverage).toBe(1));

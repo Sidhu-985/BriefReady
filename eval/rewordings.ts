@@ -7,7 +7,7 @@ import type { Review } from "../src/lib/briefready/types";
 let kept = 0;
 let same = 0;
 for (const r of JSON.parse(readFileSync(process.argv[2], "utf8")) as (Review & { id: string })[]) {
-  for (const original of planQuestions(r.items)) {
+  for (const original of planQuestions(r.items, r.update)) {
     const text = r.questions.find((q) => q.field === original.field)?.text;
     if (!text) continue;
     if (text === original.text) same++;

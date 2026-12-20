@@ -57,6 +57,8 @@ export const Review = z.object({
   mode: z.enum(["agent", "rules"]),
   /** "unrelated" with no items means the review stopped there. Reviews saved before this existed count as related. */
   scope: Scope.default("related"),
+  /** The client wants changes to a site that already exists. */
+  update: z.boolean().default(false),
   notice: z.string().nullable(),
   items: z.array(Item),
   questions: z.array(Question),

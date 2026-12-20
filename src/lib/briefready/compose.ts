@@ -1,4 +1,4 @@
-import { OTHER_LABEL, WEBSITE_CHECKLIST, decision, fieldLabel } from "./checklist";
+import { MONEY_PATTERN, OTHER_LABEL, WEBSITE_CHECKLIST, checklistFor, decision, fieldLabel } from "./checklist";
 import { findVague } from "./rules";
 import type { FieldId, Item, Question } from "./types";
 import { NEGATION } from "./verifier";
@@ -17,8 +17,10 @@ const asFact = (i: Item) => (/^(?:i|i'll|we|we'll|my|our)\b/i.test(i.text.trim()
 
 export type BriefSection = { field: FieldId; label: string; text: string; settled: boolean };
 
-export function buildBrief(items: Item[]): BriefSection[] {
-  const fields: FieldId[] = WEBSITE_CHECKLIST.map((d) => d.id);
+export function buildBrief(items: Item[], update = false): BriefSection[] {
+  const needed = checklistFor(update).map((d) => d.id);
+  // A change to an old site shows only what it needs, plus anything the client brought up.
+  const fields: FieldId[] = WEBSITE_CHECKLIST.map((d) => d.id).filter((f) => needed.includes(f) || items.some((i) => i.field === f));
   if (items.some((i) => i.field === "other" && i.status === "confirmed")) fields.push("other");
   return fields.map((field) => {
     const mine = items.filter((i) => i.field === field);
@@ -49,8 +51,8 @@ export function buildChecklist(items: Item[]): string[] {
     });
 }
 
-function templateQuestion(field: FieldId, unclear: Item[], settled: boolean): string {
-  const d = decision(field);
+function templateQuestion(field: FieldId, unclear: Item[], settled: boolean, update: boolean): string {
+  const d = checklistFor(update).find((x) => x.id === field) ?? decision(field);
   const base = d?.question ?? "Can you tell me more about this?";
   const no = unclear.filter((i) => i.doubt === "no");
   const rest = unclear.filter((i) => i.doubt !== "no" && i.quote);
@@ -62,9 +64,13 @@ function templateQuestion(field: FieldId, unclear: Item[], settled: boolean): st
     const asks = [...new Set(vague.map((v) => v.ask))];
     if (asks.length === 1) return `${said} ${asks[0]}`;
     if (asks.length > 1) return `${said} ${base}`;
+    const amount = rest.some((i) => i.quote!.search(MONEY_PATTERN) !== -1 || /\d\s*k\b/i.test(i.quote!));
+    if (field === "budget" && amount) return `${said} Is that the most you can spend, or is there some room?`;
     if (!["pages", "features", "payments", "other"].includes(field)) return `${said} ${base}`;
-    // "Around 4 pages" needs detail, not a yes or no.
-    if (field === "pages" && rest.every((i) => !i.doubt)) return `${said} ${base}`;
+    // Only a client who said "maybe" needs a yes or no. "Around 4 pages" needs detail.
+    if (rest.every((i) => !i.doubt)) {
+      return field === "features" || field === "other" ? `${said} Can you tell me more about how this should work?` : `${said} ${base}`;
+    }
     const now = `${said} Should this be part of the project now, yes or no?`;
     return settled || field === "payments" ? now : `${now} ${base}`;
   }
@@ -78,7 +84,7 @@ function templateQuestion(field: FieldId, unclear: Item[], settled: boolean): st
 }
 
 /** One question per open decision. Blocking ones first, then checklist order. */
-export function planQuestions(items: Item[]): Question[] {
+export function planQuestions(items: Item[], update = false): Question[] {
   const order: FieldId[] = [...WEBSITE_CHECKLIST.map((d) => d.id), "other"];
   return order
     .map((field, rank) => {
@@ -89,7 +95,7 @@ export function planQuestions(items: Item[]): Question[] {
       const blocking = !!decision(field)?.blocking;
       const settled = mine.some((i) => i.status === "confirmed");
       const weight = (blocking ? 0 : 200) + (settled ? 50 : 0) + rank - (unclear.length > 0 ? 1.5 : 0);
-      return { weight, q: { id: `q-${field}`, field, text: templateQuestion(field, unclear, settled), blocking } };
+      return { weight, q: { id: `q-${field}`, field, text: templateQuestion(field, unclear, settled, update), blocking } };
     })
     .filter((x) => x !== null)
     .sort((a, b) => a.weight - b.weight)

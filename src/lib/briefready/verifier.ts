@@ -120,15 +120,15 @@ export function unsupportedWords(claim: string, quote: string, field: FieldId): 
 /* ---------- Negation and conditions around the quote ---------- */
 
 export const NEGATION = /\b(?:don'?t|doesn'?t|didn'?t|do not|does not|not|no|never|without|won'?t|can'?t|cannot|isn'?t|aren'?t|nahi+|nahin|mat|venda|vendaa|illa)\b/i;
-const CONDITION = /\b(?:maybe|may be|perhaps|possibly|probably|might|later|if possible|if|not sure|unsure|thinking (?:of|about)|someday|eventually|optional|shayad|baad mein|pinne|or something|something like|whenever)\b/i;
+const CONDITION = /\b(?:maybe|may be|perhaps|possibly|probably|might|later|if possible|if|not sure|unsure|thinking (?:of|about)|someday|eventually|optional|shayad|baad mein|pinneed(?:u)?|pinne (?:mathi|cheyyam|nokkam)|or something|something like|whenever)\b/i;
 /** These contain a negative word but mean yes. */
 const NOT_A_NO = /\b(?:don'?t forget|do not forget|don'?t miss|not more than|no more than|not less than|no less than|not later than|no later than|not only|no problem|no doubt|no issues?|no hurry|no rush)\b/gi;
 /** After the quote only these undo it: "ordering and no blog" must not cancel "ordering". */
-const UNDONE_AFTER = /^(?:(?!\b(?:and|but|aur|lekin|pakshe)\b)[^,])*?\b(?:(?:is|are|was)\s*(?:not|n'?t)|not (?:needed|required|now|yet)|nahi+|nahin|venda|vendaa|maybe|later|if possible|whenever|optional|baad mein|pinne)\b/i;
+const UNDONE_AFTER = /^(?:(?!\b(?:and|but|aur|lekin|pakshe)\b)[^,])*?\b(?:(?:is|are|was)\s*(?:not|n'?t)|not (?:needed|required|now|yet)|nahi+|nahin|venda|vendaa|maybe|later|if possible|whenever|optional|baad mein|pinneed(?:u)?|pinne (?:mathi|cheyyam|nokkam))\b/i;
 
 /** The sentence part around a span. Commas and "but" end it, so one negated wish doesn't spoil its neighbours. */
 function clauseAround(text: string, [start, end]: Span): { before: string; after: string } {
-  const breaks = /[.!?;](?=\s|$)|\n|,(?!\d)|\b(?:but|lekin|pakshe)\b/gi;
+  const breaks = /[.!?;](?=\s|$)|\n|,(?!\d)|\b(?:but|lekin|pakshe|pinne(?! (?:mathi|cheyyam|nokkam)))\b/gi;
   let left = 0;
   let right = text.length;
   for (const m of text.matchAll(breaks)) {

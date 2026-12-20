@@ -32,8 +32,8 @@ export function Workspace({ saved, onChange, onBack }: Props) {
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
   const sections = useMemo(
-    () => buildBrief(items).map((s) => ({ ...s, text: sectionEdits[s.field] ?? s.text })),
-    [items, sectionEdits],
+    () => buildBrief(items, review.update).map((s) => ({ ...s, text: sectionEdits[s.field] ?? s.text })),
+    [items, sectionEdits, review.update],
   );
   const checklist = checklistEdit ?? buildChecklist(items);
   const doc = { title, sections, checklist: checklist.filter((c) => c.trim()), questions };
@@ -50,10 +50,10 @@ export function Workspace({ saved, onChange, onBack }: Props) {
 
   function saveItems(next: Item[]) {
     // Questions follow the labels: answered ones go, new gaps appear, your wording stays.
-    const planned = planQuestions(next);
+    const planned = planQuestions(next, review.update);
     const planId = (q: Question) => q.id === `q-${q.field}`;
     const kept = questions.filter((q) => !planId(q) || planned.some((p) => p.field === q.field));
-    const before = new Set(planQuestions(items).map((q) => q.field));
+    const before = new Set(planQuestions(items, review.update).map((q) => q.field));
     const added = planned.filter((p) => !before.has(p.field) && !kept.some((q) => q.id === p.id));
     const nextQuestions = [...kept, ...added];
     setItems(next);

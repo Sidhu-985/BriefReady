@@ -1,5 +1,5 @@
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
-import { WEBSITE_CHECKLIST, decision } from "./checklist";
+import { checklistFor } from "./checklist";
 import { planQuestions } from "./compose";
 import { maskContacts } from "./mask";
 import type { Model } from "./model";
@@ -9,7 +9,7 @@ import {
 } from "./prompts";
 import { isSafeRewording } from "./rewording";
 import { scopeByRules, settleScope } from "./scope";
-import { findFacts, findVague, projectHint } from "./rules";
+import { asksPrice, findFacts, findVague, projectHint } from "./rules";
 import type { FieldId, Item, Question, Review, Scope, Span, TraceStep } from "./types";
 import { verify } from "./verifier";
 
@@ -27,6 +27,7 @@ const BriefState = Annotation.Root({
   repaired: replace<boolean>(() => false),
   modelUp: replace<boolean>(() => false),
   scope: replace<Scope>(() => "related"),
+  update: replace<boolean>(() => false),
   questions: replace<Question[]>(() => []),
 });
 type S = typeof BriefState.State;
@@ -81,7 +82,8 @@ export async function reviewRequest(
       if (scope === "unrelated" && !anyway) return { modelUp: true, scope };
       const { points } = found;
       step("Extractor", "ok", `${plural(points.length, "point")} proposed, each with a quote`);
-      return { points, modelUp: true, scope };
+      if (found.existing_site) step("Scope check", "info", "Changes to an existing site, so settled questions are skipped");
+      return { points, modelUp: true, scope, update: found.existing_site };
     } catch {
       modelError = true;
       step("Extractor", "warn", "The AI model didn't answer. Continuing with rules only");
@@ -95,6 +97,7 @@ export async function reviewRequest(
     const failures: Failure[] = [];
     let passed = 0;
     for (const point of s.points) {
+      if (point.field === "budget" && asksPrice(point.quote)) continue;
       // A point that only repeats a vague word adds nothing: the rules tier already has it.
       const bare = point.quote.trim().toLowerCase();
       if (findVague(point.quote).some((v) => v.quote.toLowerCase() === bare)) continue;
@@ -169,13 +172,15 @@ export async function reviewRequest(
 
   async function auditGaps(s: S): Promise<Partial<S>> {
     let items = s.items;
-    const open = () => WEBSITE_CHECKLIST.filter((d) => !items.some((i) => i.field === d.id)).map((d) => d.id);
+    const checklist = checklistFor(s.update);
+    const named = (id: FieldId) => checklist.find((d) => d.id === id)!;
+    const open = () => checklist.filter((d) => !items.some((i) => i.field === d.id)).map((d) => d.id);
     if (s.modelUp && model && open().length) {
       try {
         const asked = open();
         const { answers } = await model.json({ system: AUDIT_SYSTEM, prompt: auditPrompt(s.text, asked), schema: Audit });
         for (const a of answers) {
-          if (!a.quote || !a.text || !asked.includes(a.field)) continue;
+          if (!a.quote || !a.text || !asked.includes(a.field) || (a.field === "budget" && asksPrice(a.quote))) continue;
           const v = verify(s.text, { field: a.field, text: a.text, quote: a.quote });
           if (v.ok && v.offTopic && items.some((i) => overlaps(i.span, v.span))) continue;
           if (v.ok) items = addItem(items, { id: newId(), field: a.field, text: sentence(a.text), status: v.status, quote: v.quote, span: v.span, why: v.why, doubt: v.doubt, source: "model" });
@@ -186,16 +191,16 @@ export async function reviewRequest(
     }
     const missing = open();
     items = [...items, ...missing.map((id): Item => ({
-      id: newId(), field: id, text: decision(id)!.label, status: "missing", quote: null, span: null, why: decision(id)!.missing, doubt: null, source: "rules",
+      id: newId(), field: id, text: named(id).label, status: "missing", quote: null, span: null, why: named(id).missing, doubt: null, source: "rules",
     }))];
     step("Gap Auditor", missing.length ? "warn" : "ok",
-      missing.length ? `${missing.length} of ${WEBSITE_CHECKLIST.length} decisions missing` : "Every decision is mentioned");
+      missing.length ? `${missing.length} of ${checklist.length} decisions missing` : "Every decision is mentioned");
     return { items };
   }
 
   async function plan(s: S): Promise<Partial<S>> {
     // Code picks and orders the questions. The model may only reword them.
-    let questions = planQuestions(s.items);
+    let questions = planQuestions(s.items, s.update);
     if (s.modelUp && model && questions.length) {
       try {
         const { questions: worded } = await model.json({ system: WORDING_SYSTEM, prompt: wordingPrompt(s.text, questions), schema: Wording });
@@ -237,7 +242,7 @@ export async function reviewRequest(
 
   const out = await graph.invoke({ text: masked });
 
-  if (out.scope === "unrelated" && !anyway) return { request, mode: "agent", scope: "unrelated", notice: null, items: [], questions: [] };
+  if (out.scope === "unrelated" && !anyway) return { request, mode: "agent", scope: "unrelated", update: false, notice: null, items: [], questions: [] };
 
   const hint = projectHint(masked);
   const notices: string[] = [];
@@ -258,6 +263,7 @@ export async function reviewRequest(
     request,
     mode: out.modelUp ? "agent" : "rules",
     scope: out.scope,
+    update: out.update,
     notice: notices.join(" ") || null,
     items: out.items.map(restore).sort((a, b) => position(a) - position(b)),
     questions: out.questions,

@@ -20,7 +20,7 @@ async function main() {
     },
   };
   const r = await reviewRequest(process.argv[2], model);
-  console.log(r.mode);
+  console.log(r.mode, r.scope, r.update ? "changes to an existing site" : "");
   for (const i of r.items) console.log(`${i.status.padEnd(9)} ${i.field.padEnd(10)} ${i.text} | ${i.quote ?? ""}`);
   for (const q of r.questions) console.log(`? ${q.text}`);
 }

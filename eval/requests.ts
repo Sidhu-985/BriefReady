@@ -4,9 +4,10 @@ import type { FieldId } from "../src/lib/briefready/types";
  * Made-up client requests with hand-set expected answers.
  * confirmed: decisions the message really settles.
  * missing:   decisions it never mentions.
+ * notAsked:  decisions a question would be pointless for.
  * never:     exact phrases that must not back a Confirmed item (vague, negated or undecided).
  */
-export type Labelled = { id: string; text: string; confirmed: FieldId[]; missing: FieldId[]; never: string[] };
+export type Labelled = { id: string; text: string; confirmed: FieldId[]; missing: FieldId[]; never: string[]; notAsked?: FieldId[] };
 
 export const REQUESTS: Labelled[] = [
   {
@@ -126,5 +127,42 @@ export const REQUESTS: Labelled[] = [
     text: "Gym ke liye website banana hai, 3 pages, contact form aur Google map. Budget 20 hazaar hai. Design accha hona chahiye. Logo mere paas hai.",
     confirmed: ["pages", "features", "budget"], missing: ["deadline", "payments", "hosting", "maintenance"],
     never: ["accha"],
+  },
+  // Written by a working freelancer as typical first messages. One name was removed.
+  {
+    id: "detailing-studio",
+    text: "Hey bro got your number from a friend. We have a detailing studio in edapally. Need a small website showing our services and packages. Customers should be able to book slots also. How much will it come approximately?",
+    confirmed: ["purpose", "features"], missing: ["deadline", "budget", "payments", "content", "design", "hosting", "maintenance", "done"],
+    never: ["How much will it come approximately"],
+  },
+  {
+    id: "tech-fest",
+    text: "Actually our tech fest is happening next month. We need a registration page for around 12 events. Some are paid and some are free. Can we get all the registered students details in an excel sheet also?",
+    confirmed: ["purpose", "pages", "features"], missing: ["budget", "content", "design", "hosting", "maintenance", "done"],
+    never: ["Some are paid and some are free"],
+  },
+  {
+    id: "insta-store",
+    text: "Hii currently we are taking orders through insta dm and its getting difficult to manage. Wanted an online store where people can select size colour and pay directly. We have around 40 products now. Is 15k enough?",
+    confirmed: ["purpose", "features", "payments"], missing: ["pages", "deadline", "content", "design", "hosting", "maintenance", "done"],
+    never: [],
+  },
+  {
+    id: "tuition-manglish",
+    text: "Bro oru website cheyyanam ayirunnu nammude tuition centre inu. Courses details okke idanam pinne admission enquiry vannal whatsapp il kittanam. Ethra budget aavum?",
+    confirmed: ["purpose", "features"], missing: ["pages", "deadline", "budget", "payments", "content", "design", "hosting", "maintenance", "done"],
+    never: ["Ethra budget aavum"],
+  },
+  {
+    id: "old-site-changes",
+    text: "Hey the site you made last year is working fine but we need to change some things. Remove the old team members and add our new branch location. Also its loading very slowly on mobile. Can you check once?",
+    confirmed: ["features"], missing: ["deadline", "budget"], never: ["working fine"],
+    notAsked: ["purpose", "pages", "payments", "design", "maintenance"],
+  },
+  {
+    id: "dads-business",
+    text: "Bro are you free this weekend? Have a small work for you. Its for my dads business. Nothing complicated mostly.",
+    confirmed: [], missing: ["pages", "features", "budget", "payments", "content", "design", "hosting", "maintenance", "done"],
+    never: ["Nothing complicated"],
   },
 ];
