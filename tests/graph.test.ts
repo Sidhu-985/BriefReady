@@ -1,3 +1,5 @@
+import { geminiSchema } from "../src/lib/briefready/model";
+import { Extraction } from "../src/lib/briefready/prompts";
 import { describe, expect, it } from "vitest";
 import { REQUESTS } from "../eval/requests";
 import { score, total } from "../eval/score";
@@ -106,4 +108,12 @@ describe("labelled set, rules only (runs in CI)", async () => {
   it("has 0 unsupported Confirmed items", () => expect(t.unsupported).toEqual([]));
   it("finds at least 80% of missing decisions", () => expect(t.missingRecall).toBeGreaterThanOrEqual(0.8));
   it("asks about every blocking gap", () => expect(t.blockingCoverage).toBe(1));
+});
+
+describe("geminiSchema", () => {
+  it("drops array limits, which Gemini rejects, and keeps the rest", () => {
+    const sent = JSON.stringify(geminiSchema(Extraction));
+    expect(sent).not.toContain("maxItems");
+    expect(sent).toContain("unclear_reason");
+  });
 });

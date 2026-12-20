@@ -61,7 +61,7 @@ Read these with care. The requests and the rules were written together, so they 
 
 ## Privacy
 
-No request text is stored or logged on the server. The last review is kept in the visitor's own browser. The rate limit stores a salted hash of the IP address and a count for one hour. With the AI step on, the masked message is sent to the Gemini API.
+No request text is stored or logged on the server. The last review is kept in the visitor's own browser. The rate limit stores a salted hash of the IP address and a count for one hour. With the AI step on, the masked message is sent to the Gemini API. On the free tier, Google may use that text to improve its products, so leave out anything confidential.
 
 ## Changes from the Round 1 plan
 
@@ -69,6 +69,12 @@ No request text is stored or logged on the server. The last review is kept in th
 - The verifier also rejects quotes that cut a number, and quotes that don't answer the decision they're filed under. Testing showed "1.5 lakhs" could become "5 lakhs".
 - Masking uses same-length characters, so no offset map is needed.
 - Tailwind without shadcn/ui. The few controls needed are native elements.
+
+## Model and limits
+
+The default model is `gemini-3.1-flash-lite`, with `gemini-3.5-flash-lite` as backup when the first is busy or slow. If both fail, the review finishes with rules only and says so. Each model gets 8 seconds per call.
+
+A review usually takes 3 model calls. The Gemini free tier allows 15 calls a minute for each model, so about 10 reviews a minute get the AI step across both models.
 
 ## Known limits
 
