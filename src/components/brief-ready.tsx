@@ -26,6 +26,8 @@ const SAMPLES = [
   },
 ];
 
+const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
+
 const textLink = "underline decoration-line underline-offset-4 hover:decoration-lamp";
 
 export function BriefReady() {
@@ -33,6 +35,7 @@ export function BriefReady() {
   const [running, setRunning] = useState(false);
   const [trace, setTrace] = useState<TraceStep[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [unrelated, setUnrelated] = useState(false);
   const [open, setOpen] = useState<Saved | null>(null);
   const [picked, setPicked] = useState(0);
   const saved = parseSaved(useSyncExternalStore(subscribe, readSaved, () => null));
@@ -44,20 +47,22 @@ export function BriefReady() {
     setText(next);
     setPicked(0);
     setError(null);
+    setUnrelated(false);
   }
 
-  async function run() {
+  async function run(anyway = false) {
     if (text.trim().length < MIN_REQUEST_CHARS) {
       setError("Paste the client's full message first. This is too short to review.");
       return;
     }
     setRunning(true);
     setError(null);
+    setUnrelated(false);
     setTrace([]);
     const steps: TraceStep[] = [];
     let finished = false;
     try {
-      await streamReview(text, (e) => {
+      await streamReview(text, anyway, (e) => {
         if (e.type === "step") {
           steps.push(e.step);
           setTrace([...steps]);
@@ -66,6 +71,10 @@ export function BriefReady() {
         finished = true;
         if (e.type === "error") {
           setError(e.message);
+          return;
+        }
+        if (e.review.scope === "unrelated" && !anyway) {
+          setUnrelated(true);
           return;
         }
         const next = { review: e.review, trace: steps };
@@ -182,6 +191,28 @@ export function BriefReady() {
               </div>
 
               {error && <p role="alert" className="mt-4 rounded-lg border border-gap/50 bg-night px-4 py-3 text-gap">{error}</p>}
+              {unrelated && (
+                <div ref={reveal} role="alert" className="mt-4 rounded-lg border border-lamp/40 bg-night px-5 py-4">
+                  <p className="text-lg font-semibold">This doesn&apos;t look like a website project.</p>
+                  <p className="mt-1 max-w-xl text-dim">
+                    BriefReady works best with client messages about building or improving websites. Try pasting a website-related request.
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // Keep the message: selected, so pasting replaces it and clicking edits it.
+                        setUnrelated(false);
+                        (document.getElementById("request") as HTMLTextAreaElement | null)?.select();
+                      }}
+                      className="rounded-lg bg-lamp px-4 py-2 font-bold text-night hover:bg-[#ffc75f]"
+                    >
+                      Try another message
+                    </button>
+                    <button type="button" onClick={() => run(true)} className={`py-2 ${textLink}`}>Generate anyway</button>
+                  </div>
+                </div>
+              )}
               {running && (
                 <ol className="mt-4 space-y-1 rounded-lg border border-line bg-night px-4 py-3" aria-live="polite">
                   {trace.length === 0 && <li className="text-dim">Starting the review</li>}

@@ -1,11 +1,11 @@
 import type { ReviewEvent } from "./briefready/types";
 
 /** Posts the request and reads the server-sent events as each agent step finishes. */
-export async function streamReview(text: string, onEvent: (e: ReviewEvent) => void) {
+export async function streamReview(text: string, anyway: boolean, onEvent: (e: ReviewEvent) => void) {
   const res = await fetch("/api/review", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, anyway }),
   });
   if (!res.ok || !res.body) {
     const body = await res.json().catch(() => null);

@@ -124,6 +124,46 @@ describe("agent graph", () => {
   });
 });
 
+describe("scope check", () => {
+  const PAPERS = "6 citations needed. 2 papers on dyslexia, my own paper is there. I will give. Plagiarism report also.";
+  const reply = (scope: string) => ({ scope, points: [point("content", "I will give", "I will give")] });
+
+  it("stops after one call when the message is unrelated", async () => {
+    const { model, prompts } = fake(reply("unrelated"));
+    const r = await reviewRequest(PAPERS, model);
+    expect(r).toMatchObject({ scope: "unrelated", request: PAPERS, items: [], questions: [] });
+    expect(prompts).toHaveLength(1);
+  });
+
+  it("drafts a brief anyway when the user asks, with a notice", async () => {
+    const r = await reviewRequest(PAPERS, fake(reply("unrelated")).model, undefined, true);
+    expect(r.items.length).toBeGreaterThan(0);
+    expect(r.notice).toContain("doesn't look like a website project");
+  });
+
+  it("never blocks an unsure message, only adds a note", async () => {
+    const r = await reviewRequest("I need something for my business.", fake(reply("unsure")).model);
+    expect(r.questions.length).toBeGreaterThan(0);
+    expect(r.notice).toContain("can't tell yet");
+  });
+
+  it.each(["Update our landing page with the new prices", "Need an app for my gym", "Logo for my bakery"])(
+    "doesn't let the model block: %s", async (text) => {
+      expect((await reviewRequest(text, fake(reply("unrelated")).model)).scope).toBe("unsure");
+    });
+
+  it("treats a missing or odd label as related", async () => {
+    expect((await reviewRequest(REQ, fake({ points: [] }).model)).scope).toBe("related");
+    expect((await reviewRequest(REQ, fake({ scope: "banana", points: [] }).model)).scope).toBe("related");
+  });
+
+  it("never blocks without a model", async () => {
+    const r = await reviewRequest(PAPERS, null);
+    expect(r.scope).toBe("unsure");
+    expect(r.questions.length).toBeGreaterThan(0);
+  });
+});
+
 describe("brief", () => {
   it("marks everything unresolved as To be confirmed", async () => {
     const { items, questions } = await reviewRequest("Build a modern website quickly", null);
@@ -161,5 +201,7 @@ describe("geminiSchema", () => {
     const sent = JSON.stringify(geminiSchema(Extraction));
     expect(sent).not.toContain("maxItems");
     expect(sent).toContain("unclear_reason");
+    expect(sent).not.toContain('"default"');
+    expect((geminiSchema(Extraction) as { required: string[] }).required).toContain("scope");
   });
 });

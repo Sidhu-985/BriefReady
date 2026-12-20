@@ -8,8 +8,9 @@ import {
   auditPrompt, repairPrompt, wordingPrompt, wrap, type Point,
 } from "./prompts";
 import { isSafeRewording } from "./rewording";
+import { scopeByRules, settleScope } from "./scope";
 import { findFacts, findVague, projectHint } from "./rules";
-import type { FieldId, Item, Question, Review, Span, TraceStep } from "./types";
+import type { FieldId, Item, Question, Review, Scope, Span, TraceStep } from "./types";
 import { verify } from "./verifier";
 
 type Failure = { point: Point; problem: string; notFound: boolean; span: Span | null };
@@ -25,6 +26,7 @@ const BriefState = Annotation.Root({
   lost: replace<Point[]>(() => []),
   repaired: replace<boolean>(() => false),
   modelUp: replace<boolean>(() => false),
+  scope: replace<Scope>(() => "related"),
   questions: replace<Question[]>(() => []),
 });
 type S = typeof BriefState.State;
@@ -52,6 +54,8 @@ export async function reviewRequest(
   request: string,
   model: Model | null,
   emit: (step: TraceStep) => void = () => {},
+  /** The user saw the warning and wants a brief anyway. */
+  anyway = false,
 ): Promise<Review> {
   const step = (node: string, kind: TraceStep["kind"], message: string) => emit({ node, kind, message });
   let modelError = false;
@@ -68,16 +72,20 @@ export async function reviewRequest(
 
   /* Tier 2: the model proposes. */
   async function extract(s: S): Promise<Partial<S>> {
-    if (!model) return { modelUp: false };
+    if (!model) return { modelUp: false, scope: scopeByRules(s.text) };
     step("Extractor", "info", "Reading the request");
     try {
-      const { points } = await model.json({ system: EXTRACT_SYSTEM, prompt: wrap(s.text), schema: Extraction });
+      const found = await model.json({ system: EXTRACT_SYSTEM, prompt: wrap(s.text), schema: Extraction });
+      const scope = settleScope(found.scope, s.text);
+      if (scope !== "related") step("Scope check", "warn", scope === "unsure" ? "Not clear that this is about a website" : "This doesn't look like a website project");
+      if (scope === "unrelated" && !anyway) return { modelUp: true, scope };
+      const { points } = found;
       step("Extractor", "ok", `${plural(points.length, "point")} proposed, each with a quote`);
-      return { points, modelUp: true };
+      return { points, modelUp: true, scope };
     } catch {
       modelError = true;
       step("Extractor", "warn", "The AI model didn't answer. Continuing with rules only");
-      return { modelUp: false };
+      return { modelUp: false, scope: scopeByRules(s.text) };
     }
   }
 
@@ -216,7 +224,7 @@ export async function reviewRequest(
     .addNode("plan", plan)
     .addEdge(START, "rules")
     .addEdge("rules", "extract")
-    .addConditionalEdges("extract", (s) => (s.modelUp ? "verify" : "merge"), ["verify", "merge"])
+    .addConditionalEdges("extract", (s) => (s.scope === "unrelated" && !anyway ? END : s.modelUp ? "verify" : "merge"), ["verify", "merge", END])
     .addConditionalEdges("verify", (s) => (s.failures.length && !s.repaired ? "repair" : "merge"), ["repair", "merge"])
     .addEdge("repair", "verify")
     .addEdge("merge", "audit")
@@ -229,11 +237,15 @@ export async function reviewRequest(
 
   const out = await graph.invoke({ text: masked });
 
+  if (out.scope === "unrelated" && !anyway) return { request, mode: "agent", scope: "unrelated", notice: null, items: [], questions: [] };
+
   const hint = projectHint(masked);
   const notices: string[] = [];
   if (modelError) notices.push("The AI model didn't answer, so this review uses rules only. Check it against the request before you send it.");
   else if (!out.modelUp) notices.push("This review uses rules only. It catches vague words, dates, amounts and common features, but it can miss unusual requirements.");
   if (hint !== "website") notices.push(`This looks like ${hint === "app" ? "an app" : "a branding"} request. Only the website checklist is available so far, so some missing items may not apply.`);
+  else if (out.scope === "unrelated") notices.push("This doesn't look like a website project, so most of this brief may not apply.");
+  else if (out.scope === "unsure") notices.push("I can't tell yet if this is about a website. Ask the client what they want built, or add more of the message and review it again.");
 
   // Show the client's real words, including contacts that were hidden from the model.
   const restore = (i: Item): Item => {
@@ -245,6 +257,7 @@ export async function reviewRequest(
   return {
     request,
     mode: out.modelUp ? "agent" : "rules",
+    scope: out.scope,
     notice: notices.join(" ") || null,
     items: out.items.map(restore).sort((a, b) => position(a) - position(b)),
     questions: out.questions,

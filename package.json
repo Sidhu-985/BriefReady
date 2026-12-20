@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "eval": "tsx eval/run.ts",
+    "eval:scope": "tsx eval/scope.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

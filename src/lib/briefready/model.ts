@@ -12,7 +12,7 @@ const MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"];
 
 /** Gemini rejects schemas with array length limits ("too many states"). Zod still enforces them on the reply. */
 export function geminiSchema(schema: z.ZodType): unknown {
-  return JSON.parse(JSON.stringify(z.toJSONSchema(schema), (key, value) => (key === "maxItems" ? undefined : value)));
+  return JSON.parse(JSON.stringify(z.toJSONSchema(schema), (key, value) => (key === "maxItems" || key === "default" ? undefined : value)));
 }
 
 export function geminiModel(): Model | null {

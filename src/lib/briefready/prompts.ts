@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { WEBSITE_CHECKLIST } from "./checklist";
-import { FieldId, type Question } from "./types";
+import { FieldId, Scope, type Question } from "./types";
 
 export const Extraction = z.object({
+  // A missing or odd label must never block a client.
+  scope: Scope.catch("related").describe("Whether the message is about a website"),
   points: z
     .array(
       z.object({
@@ -37,8 +39,14 @@ export function wrap(request: string): string {
 
 const FIELDS = WEBSITE_CHECKLIST.map((d) => `- ${d.id}: ${d.settledWhen}`).join("\n");
 
-export const EXTRACT_SYSTEM = `You read one message from a client who wants a website and list what it explicitly states.
+export const EXTRACT_SYSTEM = `You read one message sent to a freelance website developer. You label whether it is about a website, and list what it explicitly states.
 ${DATA_RULE}
+
+"scope" is one of:
+- related: it asks to build, change, fix or look after a website or online page. The word "website" is often missing. Anything that visitors would see, book, buy, order, fill in or register for online counts. So does a message with typos, in fragments, or in Hinglish or Manglish.
+- unsure: it could be about a website but doesn't say enough, or it asks for an app, logo or other digital product.
+- unrelated: it is clearly about something else, such as academic papers, homework, documents, a job, a purchase, an event's catering or personal chat, and no website is involved. A deadline, a budget, a page count or "I will give" doesn't make a message about a website.
+If you hesitate between unrelated and another label, choose unsure. List the points whatever the label is.
 
 Fields:
 ${FIELDS}

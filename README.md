@@ -25,6 +25,7 @@ request → input guard → rules → extractor (AI) → quote verifier ──�
 | Input guard | Code | Size limit, rate limit, hides phone numbers and emails with same-length masks |
 | Rules | Code | Vague words, dates, amounts, common features |
 | Extractor | AI | Proposes points, each with an exact quote |
+| Scope check | AI, softened by code | The extractor's call also labels the message related, unsure or unrelated. Unsure adds a note. Unrelated stops after that one call and offers "Generate anyway". Code never lets a message that names a website, app or logo be stopped |
 | Quote verifier | Code | The only code that can produce "Confirmed" |
 | Gap auditor | AI and code | Checks 11 website decisions. Its quotes go through the same verifier |
 | Question planner | Code, worded by AI | Code picks and orders. A rewording that adds a number, drops part of the question or changes the client's quoted words is rejected, and the original is used |
@@ -52,6 +53,7 @@ npm run dev
 | `npm test` | Unit tests, agent graph tests with a fake model, and the labelled set |
 | `npm run eval` | Scores 20 labelled requests, rules only |
 | `npm run eval -- --ai` | Same set through the full agent graph. Needs a key |
+| `npm run eval:scope` | Labels 34 messages as related, unsure or unrelated. Needs a key |
 
 ## Scores
 
@@ -61,10 +63,12 @@ npm run dev
 |---|---|---|---|
 | Unsupported Confirmed items | 0 | 0 of 64 | 0 of 73 |
 | False downgrades (settled, but not marked Confirmed) | 10% or less | 0% | 5.3% |
-| Missing decisions flagged | 80% or more | 100% | 98.9% |
+| Missing decisions flagged | 80% or more | 100% | 97.7% |
 | Open decisions that change price or date, asked about | 100% | 100% | 100% |
 
 "With AI" is one run of the default model, with no request falling back to rules.
+
+**Scope check:** 34 more made-up and real messages in English, Hinglish and Manglish, none of them in the prompt. Both models labelled all 34 as expected: 0 of 20 possible clients were stopped, and 0 of 14 unrelated messages got through.
 
 Read these with care. The requests, labels and rules were written together, so they flatter the rules and don't show how the product does on real messages. The AI step is there for wording the rules don't know, such as "Content njan tharam" (I'll give the content).
 
@@ -87,6 +91,7 @@ A review usually takes 3 model calls. The Gemini free tier allows 15 calls a min
 
 ## Known limits
 
+- The scope check needs the AI step. In rules-only mode nothing is stopped, only noted.
 - Website checklist only. App and branding requests get a notice.
 - Rules can't understand unusual phrasing. The AI step covers that.
 - Typing an answer straight into the brief doesn't remove the matching question. Relabelling the point does.

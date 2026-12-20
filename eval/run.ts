@@ -2,34 +2,10 @@
  *  npm run eval -- --ai  full agent graph, needs GEMINI_API_KEY in .env.local */
 import { writeFileSync } from "node:fs";
 import { reviewRequest } from "../src/lib/briefready/graph";
-import { geminiModel, type Model } from "../src/lib/briefready/model";
+import { geminiModel } from "../src/lib/briefready/model";
+import { gaveUp, paced } from "./paced";
 import { REQUESTS } from "./requests";
 import { score, total } from "./score";
-
-const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
-let gaveUp = 0;
-
-/** Stays under the free tier's 15 calls a minute, and retries when Gemini is busy, so limits don't pollute the score. */
-function paced(inner: Model): Model {
-  let next = 0;
-  return {
-    async json(args) {
-      for (let attempt = 1; ; attempt++) {
-        await sleep(Math.max(0, next - Date.now()));
-        next = Date.now() + 4_300;
-        try {
-          return await inner.json(args);
-        } catch (error) {
-          if (attempt === 4) {
-            gaveUp++;
-            throw error;
-          }
-          if ((error as { status?: number }).status === 429) next = Date.now() + 30_000;
-        }
-      }
-    },
-  };
-}
 
 async function main() {
   const useAi = process.argv.includes("--ai");
@@ -45,13 +21,14 @@ async function main() {
     const review = await reviewRequest(r.text, model);
     if (useAi && review.mode === "rules") fellBack++;
     reviews.push({ id: r.id, ...review });
+    if (review.scope !== "related") console.log(`${r.id}: labelled ${review.scope}`);
     scores.push(score(r, review));
   }
   if (useAi) writeFileSync(`eval/last-${process.env.GEMINI_MODEL || "default"}.json`, JSON.stringify(reviews, null, 1));
   const t = total(scores);
   const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
   console.log(`Mode: ${useAi ? "agent" : "rules only"}, ${REQUESTS.length} requests${fellBack ? `, ${fellBack} fell back to rules` : ""}`);
-  if (gaveUp) console.log(`NOT A CLEAN RUN: ${gaveUp} model calls failed after 4 tries`);
+  if (gaveUp.count) console.log(`NOT A CLEAN RUN: ${gaveUp.count} model calls failed after 4 tries`);
   console.log(`Confirmed items:        ${t.confirmed}`);
   console.log(`Unsupported confirmed:  ${t.unsupported.length} (target 0)`);
   console.log(`False downgrades:       ${pct(t.falseDowngradeRate)} (target 10% or less)`);

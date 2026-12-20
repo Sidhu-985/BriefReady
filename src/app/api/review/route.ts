@@ -6,7 +6,7 @@ import { z } from "zod";
 
 export const maxDuration = 60;
 
-const Body = z.object({ text: z.string() });
+const Body = z.object({ text: z.string(), anyway: z.boolean().default(false) });
 
 const fail = (message: string, status: number) => Response.json({ error: message }, { status });
 
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
         }
       };
       try {
-        const review = await reviewRequest(text, geminiModel(), (step) => send({ type: "step", step }));
+        const review = await reviewRequest(text, geminiModel(), (step) => send({ type: "step", step }), parsed.data.anyway);
         send({ type: "result", review });
       } catch (e) {
         // Log the kind of failure only. The request text is never logged.

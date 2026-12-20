@@ -47,10 +47,16 @@ export const TraceStep = z.object({
 });
 export type TraceStep = z.infer<typeof TraceStep>;
 
+/** Is this message about a website at all? */
+export const Scope = z.enum(["related", "unsure", "unrelated"]);
+export type Scope = z.infer<typeof Scope>;
+
 export const Review = z.object({
   request: z.string(),
   /** "agent": the model took part. "rules": code only. */
   mode: z.enum(["agent", "rules"]),
+  /** "unrelated" with no items means the review stopped there. Reviews saved before this existed count as related. */
+  scope: Scope.default("related"),
   notice: z.string().nullable(),
   items: z.array(Item),
   questions: z.array(Question),
