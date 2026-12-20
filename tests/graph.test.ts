@@ -86,6 +86,10 @@ describe("brief", () => {
     expect(md).toContain('To be confirmed (the request says "quickly")');
     expect(questionsToMessage(questions)).toContain("1. ");
   });
+  it("keeps first-person lines in the client's voice", async () => {
+    const { items } = await reviewRequest("Website for my cafe. I will send the photos.", null);
+    expect(buildBrief(items).find((s) => s.field === "content")?.text).toBe('Client: "I will send the photos"');
+  });
   it("asks at most 7 questions, blocking ones first", async () => {
     const { items } = await reviewRequest("need a website for my shop", null);
     const q = planQuestions(items);

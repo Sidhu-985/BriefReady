@@ -43,7 +43,7 @@ const VAGUE_TERMS: VagueTerm[] = [
     ask: "Do you mean quick to load, or quick to deliver?",
   },
   {
-    match: "cheap|low[- ]cost|affordable|low budget|less budget|small budget|reasonable(?: price| budget)?|budget[- ]friendly|sasta|kam budget",
+    match: "budget (?:is )?(?:very |bit |a bit |quite )?(?:low|less|small|tight|limited|kam)|cheap|low[- ]cost|affordable|low budget|less budget|small budget|reasonable(?: price| budget)?|budget[- ]friendly|sasta|kam budget",
     field: "budget", why: "No amount. Cheap to one person is expensive to another.",
     couldMean: ["₹5,000?", "₹25,000?", "₹1 lakh?"],
     ask: "What amount did you have in mind, even as a range?",

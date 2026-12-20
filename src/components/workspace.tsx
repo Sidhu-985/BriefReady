@@ -1,0 +1,271 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { fieldLabel } from "@/lib/briefready/checklist";
+import { TBC, briefToMarkdown, briefToText, buildBrief, buildChecklist, planQuestions, questionsToMessage } from "@/lib/briefready/compose";
+import type { Item, Question, Review, Status } from "@/lib/briefready/types";
+import type { Edits, Saved } from "@/lib/saved-review";
+import { CopyButton } from "./copy-button";
+import { Highlighted } from "./highlighted";
+import { ItemRow, RemoveButton, STATUS_ORDER, inputStyle } from "./item-row";
+import { STATUS } from "./status";
+import { TraceLine } from "./trace-line";
+
+const TABS = ["points", "brief", "questions"] as const;
+type Tab = (typeof TABS)[number];
+const smallButton = "rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-raised";
+const newId = () => crypto.randomUUID().slice(0, 8);
+const focusSoon = (id: string) => setTimeout(() => document.getElementById(id)?.focus(), 0);
+
+type Props = { saved: Saved; onChange: (review: Review, edits: Edits) => void; onBack: () => void };
+
+export function Workspace({ saved, onChange, onBack }: Props) {
+  const { review } = saved;
+  const [items, setItems] = useState(review.items);
+  const [questions, setQuestions] = useState(review.questions);
+  const [sectionEdits, setSectionEdits] = useState<Record<string, string>>(saved.edits?.sections ?? {});
+  const [checklistEdit, setChecklistEdit] = useState<string[] | null>(saved.edits?.checklist ?? null);
+  const [ticked, setTicked] = useState<Set<string>>(new Set(saved.edits?.ticked));
+  const [title, setTitle] = useState(saved.edits?.title ?? "Website project brief (draft)");
+  const [tab, setTab] = useState<Tab>("points");
+  const [active, setActive] = useState<string | null>(null);
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
+
+  const sections = useMemo(
+    () => buildBrief(items).map((s) => ({ ...s, text: sectionEdits[s.field] ?? s.text })),
+    [items, sectionEdits],
+  );
+  const checklist = checklistEdit ?? buildChecklist(items);
+  const doc = { title, sections, checklist: checklist.filter((c) => c.trim()), questions };
+  const count = (s: Status) => items.filter((i) => i.status === s).length;
+
+  // Keep every edit in this browser, so a refresh loses nothing.
+  const save = useRef(onChange);
+  useEffect(() => {
+    save.current = onChange;
+  });
+  useEffect(() => {
+    save.current({ ...review, items, questions }, { title, sections: sectionEdits, checklist: checklistEdit, ticked: [...ticked] });
+  }, [review, items, questions, title, sectionEdits, checklistEdit, ticked]);
+
+  function saveItems(next: Item[]) {
+    // Questions follow the labels: answered ones go, new gaps appear, your wording stays.
+    const planned = planQuestions(next);
+    const planId = (q: Question) => q.id === `q-${q.field}`;
+    const kept = questions.filter((q) => !planId(q) || planned.some((p) => p.field === q.field));
+    const before = new Set(planQuestions(items).map((q) => q.field));
+    const added = planned.filter((p) => !before.has(p.field) && !kept.some((q) => q.id === p.id));
+    const nextQuestions = [...kept, ...added];
+    setItems(next);
+    setQuestions(nextQuestions);
+  }
+  const patch = (id: string, change: Partial<Item>) => saveItems(items.map((i) => (i.id === id ? { ...i, ...change } : i)));
+
+  function relabel(item: Item, status: Status) {
+    if (status !== "confirmed") {
+      patch(item.id, { status, why: `Marked ${status} by you.` });
+      return;
+    }
+    // A label you raise is your word, not the client's, and the brief says so.
+    patch(item.id, { status, source: "user", why: null, doubt: null, text: item.quote ? item.text : "" });
+    if (!item.quote) focusSoon(`text-${item.id}`);
+  }
+  function addPoint() {
+    const id = newId();
+    saveItems([...items, { id, field: "features", text: "", status: "confirmed", quote: null, span: null, doubt: null, why: null, source: "user" }]);
+    focusSoon(`text-${id}`);
+  }
+  function moveTab(e: KeyboardEvent) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    const next = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length];
+    setTab(next);
+    tabRefs.current[next]?.focus();
+  }
+  function tick(c: string) {
+    const next = new Set(ticked);
+    if (!next.delete(c)) next.add(c);
+    setTicked(next);
+  }
+
+  const tabLabel: Record<Tab, string> = { points: `Points (${items.length})`, brief: "Brief", questions: `Questions (${questions.length})` };
+
+  return (
+    <main className="mx-auto max-w-7xl px-4 pb-20 sm:px-8">
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-3 py-5">
+        <p className="text-lg font-bold tracking-tight">BriefReady</p>
+        <button type="button" onClick={onBack} className="underline decoration-line underline-offset-4 hover:decoration-lamp">Review another request</button>
+        <div className="flex flex-wrap gap-3 sm:ml-auto">
+          <CopyButton label="Copy brief" getText={() => briefToText(doc)} />
+          <CopyButton label="Copy questions" getText={() => questionsToMessage(questions)} primary />
+        </div>
+      </header>
+
+      <h1 className="text-[clamp(1.6rem,3.5vw,2.5rem)] leading-tight font-extrabold tracking-[-0.025em]">
+        <span className="whitespace-nowrap text-said">{count("confirmed")} confirmed</span>, <span className="whitespace-nowrap text-lamp">{count("unclear")} unclear</span>,{" "}
+        <span className="whitespace-nowrap text-gap">{count("missing")} missing</span>
+      </h1>
+      {review.notice && <p className="mt-3 max-w-3xl rounded-lg border border-lamp/40 bg-lamp/10 px-4 py-3">{review.notice}</p>}
+
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[5fr_7fr]">
+        <section aria-labelledby="original" className="rounded-2xl bg-panel p-5 lg:sticky lg:top-5">
+          <h2 id="original" className="font-semibold">What the client wrote</h2>
+          <div className="mt-3 max-h-[60vh] overflow-y-auto font-theirs text-lg leading-loose whitespace-pre-wrap">
+            <Highlighted text={review.request} items={items} active={active} onActive={setActive} />
+          </div>
+          {saved.trace.length > 0 && (
+            <details className="mt-5 border-t border-line pt-4 text-sm">
+              <summary className="font-medium">How this was checked</summary>
+              <ol className="mt-2 space-y-1">{saved.trace.map((s, i) => <TraceLine key={i} step={s} />)}</ol>
+            </details>
+          )}
+        </section>
+
+        <div className="min-w-0">
+          <div role="tablist" aria-label="Review results" onKeyDown={moveTab} className="flex gap-1 border-b border-line">
+            {TABS.map((t) => (
+              <button
+                key={t}
+                ref={(el) => {
+                  tabRefs.current[t] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`tab-${t}`}
+                aria-selected={tab === t}
+                aria-controls={`panel-${t}`}
+                tabIndex={tab === t ? 0 : -1}
+                onClick={() => setTab(t)}
+                className="-mb-px border-b-2 border-transparent px-3 py-2.5 font-semibold text-dim hover:text-paper aria-selected:border-lamp aria-selected:text-paper sm:px-4"
+              >
+                {tabLabel[t]}
+              </button>
+            ))}
+          </div>
+
+          <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="pt-5">
+            {tab === "points" && (
+              <div className="space-y-8">
+                {STATUS_ORDER.map((s) => {
+                  const mine = items.filter((i) => i.status === s);
+                  return (
+                    <section key={s} aria-labelledby={`group-${s}`}>
+                      <h2 id={`group-${s}`} className={`text-xl font-bold ${STATUS[s].text}`}>{STATUS[s].label}</h2>
+                      <p className="text-sm text-dim">{STATUS[s].help}</p>
+                      {mine.length === 0 && (
+                        <p className="mt-3 text-dim">{s === "confirmed" ? "Nothing in this request is firm yet. Send the questions first." : "Nothing here."}</p>
+                      )}
+                      <ul className="mt-2">
+                        {mine.map((i) => (
+                          <ItemRow
+                            key={i.id}
+                            item={i}
+                            active={active === i.id}
+                            onActive={setActive}
+                            onText={(text) => patch(i.id, { text, source: "user" })}
+                            onStatus={(status) => relabel(i, status)}
+                            onField={(field) => patch(i.id, { field })}
+                            onRemove={() => saveItems(items.filter((x) => x.id !== i.id))}
+                          />
+                        ))}
+                      </ul>
+                      {s === "confirmed" && <button type="button" onClick={addPoint} className={`mt-3 ${smallButton}`}>Add a point</button>}
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+
+            {tab === "brief" && (
+              <div>
+                <label className="sr-only" htmlFor="brief-title">Brief title</label>
+                <input id="brief-title" value={title} onChange={(e) => setTitle(e.target.value)} className={`-ml-2 w-full text-2xl font-bold ${inputStyle}`} />
+                <dl className="mt-3">
+                  {sections.map((s) => {
+                    const edited = sectionEdits[s.field] !== undefined;
+                    return (
+                      <div key={s.field} className="grid gap-x-4 border-t border-line py-3 sm:grid-cols-[10rem_1fr]">
+                        <dt className="py-1 font-semibold"><label htmlFor={`brief-${s.field}`}>{s.label}</label></dt>
+                        <dd className="min-w-0">
+                          <textarea
+                            id={`brief-${s.field}`}
+                            rows={Math.max(1, s.text.split("\n").length)}
+                            value={s.text}
+                            onChange={(e) => setSectionEdits({ ...sectionEdits, [s.field]: e.target.value })}
+                            className={`grow-text -ml-2 block w-full ${inputStyle} ${!edited && !s.settled ? "text-lamp" : ""}`}
+                          />
+                          {edited && (
+                            <button
+                              type="button"
+                              onClick={() => setSectionEdits(Object.fromEntries(Object.entries(sectionEdits).filter(([f]) => f !== s.field)))}
+                              className="mt-1 text-sm text-dim underline underline-offset-4"
+                            >
+                              Undo my edit
+                            </button>
+                          )}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+
+                <h2 className="mt-8 text-xl font-bold">Deliverables checklist</h2>
+                <p className="text-sm text-dim">Confirmed items only.</p>
+                {checklist.length === 0 && <p className="mt-3 text-lamp">{TBC}</p>}
+                <ul className="mt-2">
+                  {checklist.map((c, n) => (
+                    <li key={n} className="flex items-center gap-3 border-t border-line py-1.5">
+                      <input type="checkbox" aria-label={`Done: ${c}`} checked={ticked.has(c)} onChange={() => tick(c)} className="size-5 accent-said" />
+                      <input aria-label={`Deliverable ${n + 1}`} value={c} onChange={(e) => setChecklistEdit(checklist.with(n, e.target.value))} className={`w-full ${inputStyle}`} />
+                      <RemoveButton label={`Remove ${c || "this deliverable"}`} onClick={() => setChecklistEdit(checklist.toSpliced(n, 1))} />
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" onClick={() => setChecklistEdit([...checklist, ""])} className={`mt-3 ${smallButton}`}>Add a deliverable</button>
+
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <CopyButton label="Copy brief as text" getText={() => briefToText(doc)} primary />
+                  <CopyButton label="Copy as Markdown" getText={() => briefToMarkdown(doc)} />
+                </div>
+              </div>
+            )}
+
+            {tab === "questions" && (
+              <div>
+                <p className="text-dim">Some answers change the price or the date. Get those before you quote.</p>
+                {questions.length === 0 && <p className="mt-4">No open questions. The brief is ready to share.</p>}
+                <ol className="mt-3">
+                  {questions.map((q, n) => (
+                    <li key={q.id} className="grid grid-cols-[1.5rem_1fr_auto] gap-x-2 border-t border-line py-3">
+                      <span className="py-1 font-semibold tabular-nums">{n + 1}</span>
+                      <div className="min-w-0">
+                        <label htmlFor={`question-${q.id}`} className="block text-sm text-dim">
+                          {fieldLabel(q.field)}
+                          {q.blocking && <span className="text-gap">, changes price or date</span>}
+                        </label>
+                        <textarea
+                          id={`question-${q.id}`}
+                          rows={2}
+                          value={q.text}
+                          onChange={(e) => setQuestions(questions.with(n, { ...q, text: e.target.value }))}
+                          className={`grow-text -ml-2 block w-full ${inputStyle}`}
+                        />
+                      </div>
+                      <RemoveButton label={`Remove question ${n + 1}`} onClick={() => setQuestions(questions.toSpliced(n, 1))} />
+                    </li>
+                  ))}
+                </ol>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <CopyButton label="Copy questions" getText={() => questionsToMessage(questions)} primary />
+                  <button type="button" onClick={() => setQuestions([...questions, { id: newId(), field: "other", text: "", blocking: false }])} className={smallButton}>
+                    Add a question
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}

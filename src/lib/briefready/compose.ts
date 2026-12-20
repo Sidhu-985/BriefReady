@@ -11,6 +11,9 @@ const list = (words: string[]) =>
   words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 const quoted = (items: Item[]) => list([...new Set(items.map((i) => i.quote).filter(Boolean))].map((q) => `"${q}"`));
 
+/** "I will send the photos" would read as the freelancer's promise, so keep it in the client's voice. */
+const asFact = (i: Item) => (/^(?:i|i'll|we|we'll|my|our)\b/i.test(i.text.trim()) ? `Client: "${i.text.trim()}"` : i.text.trim());
+
 export type BriefSection = { field: FieldId; label: string; text: string; settled: boolean };
 
 export function buildBrief(items: Item[]): BriefSection[] {
@@ -20,7 +23,7 @@ export function buildBrief(items: Item[]): BriefSection[] {
     const mine = items.filter((i) => i.field === field);
     const confirmed = mine.filter((i) => i.status === "confirmed" && i.text.trim());
     if (confirmed.length > 0) {
-      const text = confirmed.map((i) => i.text.trim() + (i.source === "user" ? " (added by us)" : "")).join("\n");
+      const text = confirmed.map((i) => asFact(i) + (i.source === "user" ? " (added by us)" : "")).join("\n");
       return { field, label: fieldLabel(field), text, settled: true };
     }
     const open = mine.filter((i) => i.status === "unclear" && i.quote);
@@ -58,7 +61,8 @@ function templateQuestion(field: FieldId, unclear: Item[], settled: boolean): st
     if (asks.length === 1) return `${said} ${asks[0]}`;
     if (asks.length > 1) return `${said} ${base}`;
     if (!["pages", "features", "payments", "other"].includes(field)) return `${said} ${base}`;
-    return `${said} Should this be part of the project now, yes or no?`;
+    const now = `${said} Should this be part of the project now, yes or no?`;
+    return settled || field === "payments" ? now : `${now} ${base}`;
   }
   if (no.length > 0) {
     const check = `I understand you don't need ${quoted(no)}. Is that right?`;

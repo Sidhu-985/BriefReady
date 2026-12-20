@@ -1,26 +1,72 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-night: #10131f;
+  --color-panel: #191d2d;
+  --color-raised: #232840;
+  --color-line: #343b58;
+  --color-paper: #f3efe6;
+  --color-dim: #a9aec4;
+  --color-lamp: #ffb938;
+  --color-said: #5fd39a;
+  --color-gap: #ff8276;
+  --font-sans: var(--font-ours), system-ui, sans-serif;
+  --font-theirs: var(--font-client), Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background: #10131f;
+    color: #f3efe6;
+    font-family: var(--font-ours), system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.55;
   }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, summary, select, [type="checkbox"] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid #ffb938; outline-offset: 2px; border-radius: 4px; }
+  ::selection { background: #ffb93855; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Lights up vague words as you type: the mirror shows the text, the textarea takes the input. */
+.lit { display: grid; }
+.lit > * {
+  grid-area: 1 / 1;
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 1.25rem 1.25rem 1.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.lit > textarea {
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  caret-color: #ffb938;
+  outline: none;
+}
+.lit > textarea::placeholder { color: #8f95ad; }
+
+.lamp-word {
+  color: #ffb938;
+  background: #ffb9381f;
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px #ffb9381f;
+  text-shadow: 0 0 18px #ffb938b3;
+}
+
+/* Grow with the text where supported; rows is the fallback. */
+.grow-text { field-sizing: content; resize: vertical; }
+
+@keyframes arrive { from { opacity: 0; transform: translateX(-6px); } }
+.arrive { animation: arrive 0.25s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

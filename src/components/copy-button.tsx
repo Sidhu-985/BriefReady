@@ -1,0 +1,45 @@
+"use client";
+
+import { useRef, useState } from "react";
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Some in-app browsers block the clipboard API.
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.style.position = "fixed";
+    box.style.opacity = "0";
+    document.body.append(box);
+    box.select();
+    const ok = document.execCommand("copy");
+    box.remove();
+    return ok;
+  }
+}
+
+export function CopyButton({ label, getText, primary = false }: { label: string; getText: () => string; primary?: boolean }) {
+  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        setState((await copyText(getText())) ? "done" : "failed");
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setState("idle"), 2500);
+      }}
+      className={
+        primary
+          ? "rounded-lg bg-lamp px-4 py-2 font-semibold text-night hover:bg-[#ffc75f]"
+          : "rounded-lg border border-line px-4 py-2 font-medium hover:bg-raised"
+      }
+    >
+      <span aria-live="polite">
+        {state === "done" ? "Copied" : state === "failed" ? "Couldn't copy. Select the text instead" : label}
+      </span>
+    </button>
+  );
+}

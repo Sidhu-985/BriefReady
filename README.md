@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BriefReady
 
-## Getting Started
+Paste a client's website request. Get an editable draft brief, with the client's own words as proof for every confirmed point, and the questions to send back.
 
-First, run the development server:
+Built solo by Sidharth Sunil (team Coconut) for CodeWarriors India 2026, Agentic AI track.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## What works now
+
+- **Grounded review.** Each point is Confirmed, Unclear or Missing. Confirmed and Unclear points show the exact quote, highlighted in the original message.
+- **Editable brief and checklist.** Built by a template from confirmed points only. Everything else reads "To be confirmed". Copies as text or Markdown.
+- **Client questions.** Up to 7, with the ones that change price or date first. Copies as one message.
+- Vague words light up while you type, in English, Hinglish and Manglish.
+- A live trace shows each step. Without a model, a rules-only review still runs and says so.
+
+## How it works
+
+```
+request → input guard → rules → extractor (AI) → quote verifier ──→ merge → gap auditor → question planner → brief
+                                                      ↑    │
+                                                      └ repair once
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Step | Who decides | What it does |
+|---|---|---|
+| Input guard | Code | Size limit, rate limit, hides phone numbers and emails with same-length masks |
+| Rules | Code | Vague words, dates, amounts, common features |
+| Extractor | AI | Proposes points, each with an exact quote |
+| Quote verifier | Code | The only code that can produce "Confirmed" |
+| Gap auditor | AI and code | Checks 11 website decisions. Its quotes go through the same verifier |
+| Question planner | Code, worded by AI | Code picks and orders. A rewording that adds a number is rejected |
+| Brief | Code | A template. No AI writes the brief |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+A quote passes the verifier when it:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. exists in the request, as whole words and whole numbers ("5 lakhs" can't be taken from "1.5 lakhs")
+2. contains the key words of the claim
+3. isn't vague, negated ("we don't want...") or conditional ("maybe later")
+4. actually answers the decision it's filed under
 
-## Learn More
+Core code is in `src/lib/briefready`. Start with `verifier.ts` and `graph.ts`.
 
-To learn more about Next.js, take a look at the following resources:
+## Run it
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+npm install
+cp .env.example .env.local   # add GEMINI_API_KEY; without it you get the rules-only review
+npm run dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Command | What it does |
+|---|---|
+| `npm test` | Unit tests, agent graph tests with a fake model, and the labelled set |
+| `npm run eval` | Scores 20 labelled requests, rules only |
+| `npm run eval -- --ai` | Same set through the full agent graph. Needs a key |
 
-## Deploy on Vercel
+## Scores
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Rules only, 20 made-up requests: 0 unsupported Confirmed items, 0% false downgrades, 100% Missing recall, 100% of blocking gaps asked.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Read these with care. The requests and the rules were written together, so they show that nothing has broken, not how the product does on real messages. Agent-mode scores aren't measured yet.
+
+## Privacy
+
+No request text is stored or logged on the server. The last review is kept in the visitor's own browser. The rate limit stores a salted hash of the IP address and a count for one hour. With the AI step on, the masked message is sent to the Gemini API.
+
+## Changes from the Round 1 plan
+
+- The rules-only fallback now quotes dates, amounts and common features. The plan only had vague words and empty fields. The product stays useful when the model is down.
+- The verifier also rejects quotes that cut a number, and quotes that don't answer the decision they're filed under. Testing showed "1.5 lakhs" could become "5 lakhs".
+- Masking uses same-length characters, so no offset map is needed.
+- Tailwind without shadcn/ui. The few controls needed are native elements.
+
+## Known limits
+
+- Website checklist only. App and branding requests get a notice.
+- Rules can't understand unusual phrasing. The AI step covers that.
+- Typing an answer straight into the brief doesn't remove the matching question. Relabelling the point does.
+
+## Planned for Round 3
+
+1. **Client-reply loop:** paste the client's answers and points move to Confirmed with new verified quotes.
+2. **Measured reliability:** 30+ labelled requests including real anonymised ones, with published agent-mode scores.
+3. **More project types:** app, e-commerce and branding checklists.
+
+## Built with
+
+Next.js, React, TypeScript, Tailwind CSS, LangGraph.js, Google Gen AI SDK (Gemini), Zod, Upstash Redis client, Vitest. Fonts: Bricolage Grotesque and Literata (SIL Open Font License). Started from the standard `create-next-app` template.
+
+**AI assistance:** Claude Code generated much of the code, tests, made-up requests and this README, directed by Sidharth Sunil. All work was done inside the Round 2 window.
