@@ -1,0 +1,1069 @@
+{
+  "commit": "99c273e",
+  "date": "2026-12-20T17:46:03.177Z",
+  "results": [
+    {
+      "id": "detailing-studio",
+      "seconds": 8.346,
+      "review": {
+        "request": "Hey bro got your number from a friend. We have a detailing studio in edapally. Need a small website showing our services and packages. Customers should be able to book slots also. How much will it come approximately?",
+        "mode": "agent",
+        "scope": "related",
+        "update": false,
+        "notice": null,
+        "items": [
+          {
+            "id": "0db4f3de",
+            "field": "purpose",
+            "text": "Detailing studio in edapally",
+            "status": "confirmed",
+            "quote": "detailing studio in edapally",
+            "span": [
+              49,
+              77
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "c6a0e393",
+            "field": "features",
+            "text": "Showing our services and packages",
+            "status": "confirmed",
+            "quote": "showing our services and packages",
+            "span": [
+              100,
+              133
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "7c12427b",
+            "field": "features",
+            "text": "Book slots",
+            "status": "confirmed",
+            "quote": "book slots",
+            "span": [
+              163,
+              173
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "699e9017",
+            "field": "pages",
+            "text": "Pages",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say which pages are needed or how many.",
+            "source": "rules"
+          },
+          {
+            "id": "b63db62b",
+            "field": "deadline",
+            "text": "Deadline",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No date or time period is given.",
+            "source": "rules"
+          },
+          {
+            "id": "914590ad",
+            "field": "budget",
+            "text": "Budget",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No amount is given.",
+            "source": "rules"
+          },
+          {
+            "id": "b08740e5",
+            "field": "payments",
+            "text": "Payments",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say whether customers pay on the site.",
+            "source": "rules"
+          },
+          {
+            "id": "3b82eb32",
+            "field": "content",
+            "text": "Content owner",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say who provides the text and photos.",
+            "source": "rules"
+          },
+          {
+            "id": "10920ea6",
+            "field": "done",
+            "text": "Definition of done",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "Nothing says when both sides will call the work finished.",
+            "source": "rules"
+          },
+          {
+            "id": "ed12fd30",
+            "field": "design",
+            "text": "Design references",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No example sites, colours or brand material are mentioned.",
+            "source": "rules"
+          },
+          {
+            "id": "e505d88a",
+            "field": "hosting",
+            "text": "Domain and hosting",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't mention a domain or hosting.",
+            "source": "rules"
+          },
+          {
+            "id": "8df092ba",
+            "field": "maintenance",
+            "text": "After launch",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say who looks after the site once it's live.",
+            "source": "rules"
+          }
+        ],
+        "questions": [
+          {
+            "id": "q-pages",
+            "field": "pages",
+            "text": "Which pages do you need (for example Home, About, Contact), and roughly how many in total?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "q-deadline",
+            "field": "deadline",
+            "text": "What date do you need this live, and is anything tied to that date?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "q-budget",
+            "field": "budget",
+            "text": "What budget have you set aside for this, even as a range?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "q-payments",
+            "field": "payments",
+            "text": "Should customers be able to pay on the site? If yes, which methods (UPI, card, cash on delivery)?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "about-7c12427b-0",
+            "field": "features",
+            "text": "Should customers be able to cancel or reschedule their booked slots?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-content",
+            "field": "content",
+            "text": "Who will provide the text, photos and logo, and by when?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-hosting",
+            "field": "hosting",
+            "text": "Do you already own a domain name and hosting, or should I set them up?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-done",
+            "field": "done",
+            "text": "How will we agree the work is finished, and how many rounds of changes should I plan for?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-design",
+            "field": "design",
+            "text": "Can you share two or three websites you like, and any brand colours or logo?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-maintenance",
+            "field": "maintenance",
+            "text": "After launch, who will update the site: you, or should I quote for support?",
+            "blocking": false,
+            "send": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tech-fest",
+      "seconds": 8.318,
+      "review": {
+        "request": "Actually our tech fest is happening next month. We need a registration page for around 12 events. Some are paid and some are free. Can we get all the registered students details in an excel sheet also?",
+        "mode": "agent",
+        "scope": "related",
+        "update": false,
+        "notice": null,
+        "items": [
+          {
+            "id": "3797bdbf",
+            "field": "purpose",
+            "text": "Our tech fest is happening next month",
+            "status": "confirmed",
+            "quote": "our tech fest is happening next month",
+            "span": [
+              9,
+              46
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "19c9ccf1",
+            "field": "pages",
+            "text": "A registration page",
+            "status": "confirmed",
+            "quote": "a registration page",
+            "span": [
+              56,
+              75
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "cbf96047",
+            "field": "features",
+            "text": "Around 12 events",
+            "status": "confirmed",
+            "quote": "around 12 events",
+            "span": [
+              80,
+              96
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "18d00af7",
+            "field": "payments",
+            "text": "Some are paid and some are free",
+            "status": "unclear",
+            "quote": "Some are paid and some are free",
+            "span": [
+              98,
+              129
+            ],
+            "doubt": null,
+            "why": "These words are in the request, but they don't settle this decision.",
+            "source": "model"
+          },
+          {
+            "id": "7035955e",
+            "field": "features",
+            "text": "All the registered students details in an excel sheet",
+            "status": "confirmed",
+            "quote": "all the registered students details in an excel sheet",
+            "span": [
+              142,
+              195
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "4c4cfe63",
+            "field": "deadline",
+            "text": "Deadline",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No date or time period is given.",
+            "source": "rules"
+          },
+          {
+            "id": "bf731be0",
+            "field": "budget",
+            "text": "Budget",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No amount is given.",
+            "source": "rules"
+          },
+          {
+            "id": "34e29eb5",
+            "field": "content",
+            "text": "Content owner",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say who provides the text and photos.",
+            "source": "rules"
+          },
+          {
+            "id": "2528a84e",
+            "field": "done",
+            "text": "Definition of done",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "Nothing says when both sides will call the work finished.",
+            "source": "rules"
+          },
+          {
+            "id": "8a924e2a",
+            "field": "design",
+            "text": "Design references",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No example sites, colours or brand material are mentioned.",
+            "source": "rules"
+          },
+          {
+            "id": "ae411d0d",
+            "field": "hosting",
+            "text": "Domain and hosting",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't mention a domain or hosting.",
+            "source": "rules"
+          },
+          {
+            "id": "29b03fdf",
+            "field": "maintenance",
+            "text": "After launch",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say who looks after the site once it's live.",
+            "source": "rules"
+          }
+        ],
+        "questions": [
+          {
+            "id": "q-deadline",
+            "field": "deadline",
+            "text": "What date do you need this live, and is anything tied to that date?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "q-payments",
+            "field": "payments",
+            "text": "You wrote \"Some are paid and some are free\". Should customers be able to pay on the site? If yes, which methods (UPI, card, cash on delivery)?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "q-budget",
+            "field": "budget",
+            "text": "What budget have you set aside for this, even as a range?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "about-18d00af7-0",
+            "field": "payments",
+            "text": "How should event fees be collected for the paid events?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "about-19c9ccf1-1",
+            "field": "pages",
+            "text": "Should students receive a confirmation email after registering?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-content",
+            "field": "content",
+            "text": "Who will provide the text, photos and logo, and by when?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-hosting",
+            "field": "hosting",
+            "text": "Do you already own a domain name and hosting, or should I set them up?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-done",
+            "field": "done",
+            "text": "How will we agree the work is finished, and how many rounds of changes should I plan for?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-design",
+            "field": "design",
+            "text": "Can you share two or three websites you like, and any brand colours or logo?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-maintenance",
+            "field": "maintenance",
+            "text": "After launch, who will update the site: you, or should I quote for support?",
+            "blocking": false,
+            "send": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "insta-store",
+      "seconds": 5.932,
+      "review": {
+        "request": "Hii currently we are taking orders through insta dm and its getting difficult to manage. Wanted an online store where people can select size colour and pay directly. We have around 40 products now. Is 15k enough?",
+        "mode": "agent",
+        "scope": "related",
+        "update": false,
+        "notice": null,
+        "items": [
+          {
+            "id": "403f9a2a",
+            "field": "purpose",
+            "text": "Taking orders through insta dm and its getting difficult to manage",
+            "status": "confirmed",
+            "quote": "taking orders through insta dm and its getting difficult to manage",
+            "span": [
+              21,
+              87
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "fd6d582e",
+            "field": "features",
+            "text": "Online store where people can select size colour",
+            "status": "confirmed",
+            "quote": "online store where people can select size colour",
+            "span": [
+              99,
+              147
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "cac639f9",
+            "field": "payments",
+            "text": "Pay directly",
+            "status": "confirmed",
+            "quote": "pay directly",
+            "span": [
+              152,
+              164
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "78c98f2c",
+            "field": "features",
+            "text": "Around 40 products",
+            "status": "confirmed",
+            "quote": "around 40 products",
+            "span": [
+              174,
+              192
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "153e4602",
+            "field": "budget",
+            "text": "15k",
+            "status": "confirmed",
+            "quote": "15k",
+            "span": [
+              201,
+              204
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "afc0ea16",
+            "field": "pages",
+            "text": "Pages",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say which pages are needed or how many.",
+            "source": "rules"
+          },
+          {
+            "id": "e3ee1640",
+            "field": "deadline",
+            "text": "Deadline",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No date or time period is given.",
+            "source": "rules"
+          },
+          {
+            "id": "0a865bb9",
+            "field": "content",
+            "text": "Content owner",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say who provides the text and photos.",
+            "source": "rules"
+          },
+          {
+            "id": "cf033df2",
+            "field": "done",
+            "text": "Definition of done",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "Nothing says when both sides will call the work finished.",
+            "source": "rules"
+          },
+          {
+            "id": "9f8e0b4f",
+            "field": "design",
+            "text": "Design references",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No example sites, colours or brand material are mentioned.",
+            "source": "rules"
+          },
+          {
+            "id": "0bb68487",
+            "field": "hosting",
+            "text": "Domain and hosting",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't mention a domain or hosting.",
+            "source": "rules"
+          },
+          {
+            "id": "17e928e4",
+            "field": "maintenance",
+            "text": "After launch",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say who looks after the site once it's live.",
+            "source": "rules"
+          }
+        ],
+        "questions": [
+          {
+            "id": "q-pages",
+            "field": "pages",
+            "text": "Which pages do you need (for example Home, About, Contact), and roughly how many in total?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "q-deadline",
+            "field": "deadline",
+            "text": "What date do you need this live, and is anything tied to that date?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "about-cac639f9-0",
+            "field": "payments",
+            "text": "Which payment gateway or methods should be integrated for direct payment?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-content",
+            "field": "content",
+            "text": "Who will provide the text, photos and logo, and by when?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-hosting",
+            "field": "hosting",
+            "text": "Do you already own a domain name and hosting, or should I set them up?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-done",
+            "field": "done",
+            "text": "How will we agree the work is finished, and how many rounds of changes should I plan for?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-design",
+            "field": "design",
+            "text": "Can you share two or three websites you like, and any brand colours or logo?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-maintenance",
+            "field": "maintenance",
+            "text": "After launch, who will update the site: you, or should I quote for support?",
+            "blocking": false,
+            "send": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "tuition-manglish",
+      "seconds": 3.579,
+      "review": {
+        "request": "Bro oru website cheyyanam ayirunnu nammude tuition centre inu. Courses details okke idanam pinne admission enquiry vannal whatsapp il kittanam. Ethra budget aavum?",
+        "mode": "agent",
+        "scope": "related",
+        "update": false,
+        "notice": null,
+        "items": [
+          {
+            "id": "79d72fce",
+            "field": "purpose",
+            "text": "Website cheyyanam ayirunnu nammude tuition centre inu",
+            "status": "confirmed",
+            "quote": "website cheyyanam ayirunnu nammude tuition centre inu",
+            "span": [
+              8,
+              61
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "ee8274b2",
+            "field": "features",
+            "text": "Courses details okke idanam",
+            "status": "confirmed",
+            "quote": "Courses details okke idanam",
+            "span": [
+              63,
+              90
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "928e4345",
+            "field": "features",
+            "text": "Admission enquiry vannal whatsapp il kittanam",
+            "status": "confirmed",
+            "quote": "admission enquiry vannal whatsapp il kittanam",
+            "span": [
+              97,
+              142
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "99a73c35",
+            "field": "pages",
+            "text": "Pages",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say which pages are needed or how many.",
+            "source": "rules"
+          },
+          {
+            "id": "b3a3622d",
+            "field": "deadline",
+            "text": "Deadline",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No date or time period is given.",
+            "source": "rules"
+          },
+          {
+            "id": "c2132aad",
+            "field": "budget",
+            "text": "Budget",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No amount is given.",
+            "source": "rules"
+          },
+          {
+            "id": "e6405d62",
+            "field": "payments",
+            "text": "Payments",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say whether customers pay on the site.",
+            "source": "rules"
+          },
+          {
+            "id": "80ed065f",
+            "field": "content",
+            "text": "Content owner",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say who provides the text and photos.",
+            "source": "rules"
+          },
+          {
+            "id": "67dc720e",
+            "field": "done",
+            "text": "Definition of done",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "Nothing says when both sides will call the work finished.",
+            "source": "rules"
+          },
+          {
+            "id": "4c089aa9",
+            "field": "design",
+            "text": "Design references",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No example sites, colours or brand material are mentioned.",
+            "source": "rules"
+          },
+          {
+            "id": "3142b69c",
+            "field": "hosting",
+            "text": "Domain and hosting",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't mention a domain or hosting.",
+            "source": "rules"
+          },
+          {
+            "id": "9bd485af",
+            "field": "maintenance",
+            "text": "After launch",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say who looks after the site once it's live.",
+            "source": "rules"
+          }
+        ],
+        "questions": [
+          {
+            "id": "q-pages",
+            "field": "pages",
+            "text": "Which pages do you need (for example Home, About, Contact), and roughly how many in total?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "q-deadline",
+            "field": "deadline",
+            "text": "What date do you need this live, and is anything tied to that date?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "q-budget",
+            "field": "budget",
+            "text": "What budget have you set aside for this, even as a range?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "q-payments",
+            "field": "payments",
+            "text": "Should customers be able to pay on the site? If yes, which methods (UPI, card, cash on delivery)?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "about-928e4345-0",
+            "field": "features",
+            "text": "Should enquiries go to a single WhatsApp number or different ones depending on the course?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "about-ee8274b2-1",
+            "field": "features",
+            "text": "Should course details include fees and schedules, or just a general description?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-content",
+            "field": "content",
+            "text": "Who will provide the text, photos and logo, and by when?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-hosting",
+            "field": "hosting",
+            "text": "Do you already own a domain name and hosting, or should I set them up?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-done",
+            "field": "done",
+            "text": "How will we agree the work is finished, and how many rounds of changes should I plan for?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-design",
+            "field": "design",
+            "text": "Can you share two or three websites you like, and any brand colours or logo?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-maintenance",
+            "field": "maintenance",
+            "text": "After launch, who will update the site: you, or should I quote for support?",
+            "blocking": false,
+            "send": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "old-site-changes",
+      "seconds": 3.368,
+      "review": {
+        "request": "Hey the site you made last year is working fine but we need to change some things. Remove the old team members and add our new branch location. Also its loading very slowly on mobile. Can you check once?",
+        "mode": "agent",
+        "scope": "related",
+        "update": true,
+        "notice": null,
+        "items": [
+          {
+            "id": "656a5854",
+            "field": "features",
+            "text": "Remove the old team members",
+            "status": "confirmed",
+            "quote": "Remove the old team members",
+            "span": [
+              83,
+              110
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "de269cb4",
+            "field": "features",
+            "text": "Add our new branch location",
+            "status": "confirmed",
+            "quote": "add our new branch location",
+            "span": [
+              115,
+              142
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "0aaec176",
+            "field": "features",
+            "text": "Its loading very slowly on mobile",
+            "status": "confirmed",
+            "quote": "its loading very slowly on mobile",
+            "span": [
+              149,
+              182
+            ],
+            "doubt": null,
+            "why": null,
+            "source": "model"
+          },
+          {
+            "id": "999bf14e",
+            "field": "deadline",
+            "text": "Deadline",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No date or time period is given.",
+            "source": "rules"
+          },
+          {
+            "id": "71acaa2e",
+            "field": "budget",
+            "text": "Budget",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "No amount is given.",
+            "source": "rules"
+          },
+          {
+            "id": "0116a6d4",
+            "field": "content",
+            "text": "Content owner",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say who provides the new text and photos.",
+            "source": "rules"
+          },
+          {
+            "id": "9ee868b4",
+            "field": "done",
+            "text": "Definition of done",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "Nothing says when both sides will call the work finished.",
+            "source": "rules"
+          },
+          {
+            "id": "5422cacc",
+            "field": "hosting",
+            "text": "Domain and hosting",
+            "status": "missing",
+            "quote": null,
+            "span": null,
+            "doubt": null,
+            "why": "The request doesn't say who has access to the site.",
+            "source": "rules"
+          }
+        ],
+        "questions": [
+          {
+            "id": "q-deadline",
+            "field": "deadline",
+            "text": "What date do you need this live, and is anything tied to that date?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "q-budget",
+            "field": "budget",
+            "text": "What budget have you set aside for this, even as a range?",
+            "blocking": true,
+            "send": true
+          },
+          {
+            "id": "about-de269cb4-0",
+            "field": "features",
+            "text": "What details should we display for the new branch location?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-content",
+            "field": "content",
+            "text": "Who will provide the new text, photos and details, and by when?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-hosting",
+            "field": "hosting",
+            "text": "Who has access to the site, hosting and domain, and can you share it with me?",
+            "blocking": false,
+            "send": false
+          },
+          {
+            "id": "q-done",
+            "field": "done",
+            "text": "How will we agree the work is finished, and how many rounds of changes should I plan for?",
+            "blocking": false,
+            "send": false
+          }
+        ]
+      }
+    }
+  ]
+}

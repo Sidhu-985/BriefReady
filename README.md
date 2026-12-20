@@ -75,6 +75,21 @@ npm run dev
 
 **Scope check:** 40 messages in English, Hinglish and Manglish. Both models labelled all 40 as expected: 0 of 26 possible clients were stopped, and 0 of 14 unrelated messages got through.
 
+**Comparison with ChatGPT:** Five of the freelancer's messages went once through the live site and once through ChatGPT. ChatGPT was given BriefReady's own 11-point checklist and quote rules. The scoring rules were written before its answers were seen, and the same code scored both.
+
+| | BriefReady | ChatGPT with a careful prompt |
+|---|---|---|
+| Points wrongly marked Confirmed | 0 of 18 | 0 of 13 |
+| Clear decisions marked Confirmed | 11 of 11 | 11 of 11 |
+| Missing decisions flagged | 32 of 32 | 32 of 32 |
+| Open price or date decisions asked about | All | All |
+| Pointless questions | 0 | 3 |
+| Questions in the message before any editing | 15, with 30 more to tick | 50 |
+
+With a prompt this careful, ChatGPT labels just as well. BriefReady needs no prompt, checks every quote in code, and starts with a shorter message. ChatGPT did one thing better: it answered the Manglish message in Manglish, while BriefReady's questions are in English.
+
+This comparison favours BriefReady, which was improved after seeing these messages, with labels set during the build. It is five messages and one run each, and ChatGPT's model version wasn't recorded. The rules, prompts and answers are in `eval/chatgpt`. Run `npm run eval:compare` to score them again without any AI calls.
+
 **AI-assisted evaluation:** ChatGPT, acting as a freelance developer, tried the live site with a pottery studio request. It found that a plain "no online payments" was marked Unclear, and that the questions ignored how bookings should work. Both are fixed and covered by tests. This was not a test with a real user.
 
 **Feedback from four people:** Vishal, who has done website work for a client, tried the site and wrote back. They said some gaps had no question, specific questions should be optional, and they wanted one message to copy. The grouped questions, tick boxes, message preview and source labels came from that. Adarsh Binu, a cybersecurity analyst, tried typical client messages and said it didn't need a readme, but that the hosting question isn't necessary. It stays as an optional question that starts unticked. Adwait, a web developer, could see themselves using it, but wanted to pick questions for smaller projects, which the tick boxes cover. A student learning web development found the questions more useful than a summary. All four sent written feedback. These were not watched sessions.
