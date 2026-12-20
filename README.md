@@ -77,7 +77,7 @@ npm run dev
 
 **AI-assisted evaluation:** ChatGPT, acting as a freelance developer, tried the live site with a pottery studio request. It found that a plain "no online payments" was marked Unclear, and that the questions ignored how bookings should work. Both are fixed and covered by tests. This was not a test with a real user.
 
-**Feedback from a person:** Vishal, who has done website work for a client, tried the site and wrote back. They said some gaps had no question, specific questions should be optional, and they wanted one message to copy. The grouped questions, tick boxes, message preview and source labels came from that. It is one person's written feedback, not a watched session.
+**Feedback from two people:** Vishal, who has done website work for a client, tried the site and wrote back. They said some gaps had no question, specific questions should be optional, and they wanted one message to copy. The grouped questions, tick boxes, message preview and source labels came from that. Adarsh Binu, a cybersecurity analyst, tried typical client messages and said it didn't need a readme, but that the hosting question isn't necessary. It stays as an optional question that starts unticked. Both sent written feedback. These were not watched sessions.
 
 Read these with care. The labels were written by the same team as the code, and the AI instructions were improved after seeing the freelancer's 6 messages, so new messages will score lower.
 
