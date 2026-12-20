@@ -1,6 +1,7 @@
 import { OTHER_LABEL, WEBSITE_CHECKLIST, decision, fieldLabel } from "./checklist";
 import { findVague } from "./rules";
 import type { FieldId, Item, Question } from "./types";
+import { NEGATION } from "./verifier";
 
 export const TBC = "To be confirmed";
 export const MAX_QUESTIONS = 7;
@@ -9,7 +10,7 @@ export const MAX_QUESTIONS = 7;
 
 const list = (words: string[]) =>
   words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
-const quoted = (items: Item[]) => list([...new Set(items.map((i) => i.quote).filter(Boolean))].map((q) => `"${q}"`));
+const quoted = (items: Item[]) => list([...new Set(items.map((i) => i.quote).filter(Boolean))].map((q) => `"${q!.replace(/[.,;!]+$/, "")}"`));
 
 /** "I will send the photos" would read as the freelancer's promise, so keep it in the client's voice. */
 const asFact = (i: Item) => (/^(?:i|i'll|we|we'll|my|our)\b/i.test(i.text.trim()) ? `Client: "${i.text.trim()}"` : i.text.trim());
@@ -53,7 +54,8 @@ function templateQuestion(field: FieldId, unclear: Item[], settled: boolean): st
   const base = d?.question ?? "Can you tell me more about this?";
   const no = unclear.filter((i) => i.doubt === "no");
   const rest = unclear.filter((i) => i.doubt !== "no" && i.quote);
-  const vague = rest.flatMap((i) => findVague(i.quote!));
+  // "Nice photos" is about taste, but the open question under Content is who supplies them.
+  const vague = rest.flatMap((i) => findVague(i.quote!)).filter((v) => v.field === field);
 
   if (rest.length > 0) {
     const said = `You wrote ${quoted(rest)}.`;
@@ -61,11 +63,15 @@ function templateQuestion(field: FieldId, unclear: Item[], settled: boolean): st
     if (asks.length === 1) return `${said} ${asks[0]}`;
     if (asks.length > 1) return `${said} ${base}`;
     if (!["pages", "features", "payments", "other"].includes(field)) return `${said} ${base}`;
+    // "Around 4 pages" needs detail, not a yes or no.
+    if (field === "pages" && rest.every((i) => !i.doubt)) return `${said} ${base}`;
     const now = `${said} Should this be part of the project now, yes or no?`;
     return settled || field === "payments" ? now : `${now} ${base}`;
   }
   if (no.length > 0) {
-    const check = `I understand you don't need ${quoted(no)}. Is that right?`;
+    const check = no.every((i) => NEGATION.test(i.quote ?? ""))
+      ? `You wrote ${quoted(no)}, so I would leave that out. Is that right?`
+      : `I understand you don't need ${quoted(no)}. Is that right?`;
     return settled || field === "payments" ? check : `${check} ${base}`;
   }
   return base;

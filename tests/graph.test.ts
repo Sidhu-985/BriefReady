@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { REQUESTS } from "../eval/requests";
 import { score, total } from "../eval/score";
 import { briefToMarkdown, buildBrief, buildChecklist, planQuestions, questionsToMessage } from "../src/lib/briefready/compose";
-import { isSafeRewording, reviewRequest } from "../src/lib/briefready/graph";
+import { reviewRequest } from "../src/lib/briefready/graph";
+import { isSafeRewording } from "../src/lib/briefready/rewording";
+import { decision } from "../src/lib/briefready/checklist";
 import type { Model } from "../src/lib/briefready/model";
 
 const REQ = "Need online ordering for my bakery, ASAP.";
@@ -85,6 +87,40 @@ describe("agent graph", () => {
   it("rejects rewordings that add numbers", () => {
     expect(isSafeRewording("Is ₹25000 fine for you?", "What is your budget?", REQ)).toBe(false);
     expect(isSafeRewording("What budget have you set aside for the bakery site?", "What is your budget?", REQ)).toBe(true);
+  });
+
+  // Real Gemini replies that lost part of the question.
+  it.each([
+    ["pages", "Which pages would you like to include on your shop's website, such as a home page or contact page?"],
+    ["done", "How would you like to handle the final review process and any small adjustments needed before we launch?"],
+    ["payments", "For the online ordering, which payment methods would you like to offer your customers?"],
+    ["content", "Who will be responsible for providing the text, photos, and logo for the menu page?"],
+  ] as const)("rejects a %s rewording that drops part of the question", (field, text) => {
+    expect(isSafeRewording(text, decision(field)!.question, REQ)).toBe(false);
+  });
+
+  it.each([
+    ["pages", "Which pages would you like on your bakery website, and how many do you need in total?"],
+    ["done", "How will we decide the work is complete, and how many rounds of revisions should I include?"],
+    ["payments", "Would you like customers to pay on the site, and if so, which payment methods should we offer?"],
+  ] as const)("accepts a friendlier %s question that asks the same things", (field, text) => {
+    expect(isSafeRewording(text, decision(field)!.question, REQ)).toBe(true);
+  });
+
+  it("keeps the client's quoted words and a no", () => {
+    const original = 'I understand you don\'t need "online payment". Is that right?';
+    expect(isSafeRewording('Do you need "online payment" on the site?', original, REQ)).toBe(false);
+    expect(isSafeRewording('You said you do not need "online payment". Is that correct?', original, REQ)).toBe(true);
+  });
+
+  it("doesn't turn the client's no into a double negative", async () => {
+    const r = await reviewRequest("Shop website. No login needed.", fake({ points: [point("features", "No login needed", "No login needed")] }).model);
+    expect(r.questions.find((q) => q.field === "features")?.text).toMatch(/^You wrote "No login needed", so I would leave that out/);
+  });
+
+  it("asks who supplies the photos when the client says they should be nice", async () => {
+    const r = await reviewRequest("Bakery website with some nice photos.", fake({ points: [point("content", "Some nice photos", "some nice photos")] }).model);
+    expect(r.questions.find((q) => q.field === "content")?.text).toContain("Who will provide");
   });
 });
 

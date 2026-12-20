@@ -27,7 +27,7 @@ request → input guard → rules → extractor (AI) → quote verifier ──�
 | Extractor | AI | Proposes points, each with an exact quote |
 | Quote verifier | Code | The only code that can produce "Confirmed" |
 | Gap auditor | AI and code | Checks 11 website decisions. Its quotes go through the same verifier |
-| Question planner | Code, worded by AI | Code picks and orders. A rewording that adds a number is rejected |
+| Question planner | Code, worded by AI | Code picks and orders. A rewording that adds a number, drops part of the question or changes the client's quoted words is rejected, and the original is used |
 | Brief | Code | A template. No AI writes the brief |
 
 A quote passes the verifier when it:

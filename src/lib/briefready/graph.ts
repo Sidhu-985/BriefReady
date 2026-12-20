@@ -7,6 +7,7 @@ import {
   AUDIT_SYSTEM, Audit, EXTRACT_SYSTEM, Extraction, WORDING_SYSTEM, Wording,
   auditPrompt, repairPrompt, wordingPrompt, wrap, type Point,
 } from "./prompts";
+import { isSafeRewording } from "./rewording";
 import { findFacts, findVague, projectHint } from "./rules";
 import type { FieldId, Item, Question, Review, Span, TraceStep } from "./types";
 import { verify } from "./verifier";
@@ -248,13 +249,6 @@ export async function reviewRequest(
     items: out.items.map(restore).sort((a, b) => position(a) - position(b)),
     questions: out.questions,
   };
-}
-
-/** A rewording may not bring in numbers that neither the client nor the template used. */
-export function isSafeRewording(text: string, template: string, request: string): boolean {
-  if (text.length > 260 || !text.includes("?")) return false;
-  const known = `${template} ${request}`;
-  return (text.match(/\d+/g) ?? []).every((n) => known.includes(n));
 }
 
 export type { FieldId };

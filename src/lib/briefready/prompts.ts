@@ -70,7 +70,8 @@ export function auditPrompt(request: string, fields: FieldId[]): string {
 
 export const WORDING_SYSTEM = `You reword questions a freelancer will send to a client, so they fit this client's business.
 ${DATA_RULE}
-Keep the meaning of each question and the client words it quotes. Use plain, polite English a non-technical shop owner understands.
+Keep every part of each question: if it asks two things, ask both. Keep examples, "how many", "by when" and "if yes" parts.
+Copy any words in double quotes exactly, inside double quotes. Use plain, polite English a non-technical shop owner understands.
 One or two sentences, ending with a question mark. Don't add facts, numbers, prices or suggestions that aren't in the draft question.
 Return one question per field, with the same field names.`;
 

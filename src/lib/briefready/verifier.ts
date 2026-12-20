@@ -119,7 +119,7 @@ export function unsupportedWords(claim: string, quote: string, field: FieldId): 
 
 /* ---------- Negation and conditions around the quote ---------- */
 
-const NEGATION = /\b(?:don'?t|doesn'?t|didn'?t|do not|does not|not|no|never|without|won'?t|can'?t|cannot|isn'?t|aren'?t|nahi+|nahin|mat|venda|vendaa|illa)\b/i;
+export const NEGATION = /\b(?:don'?t|doesn'?t|didn'?t|do not|does not|not|no|never|without|won'?t|can'?t|cannot|isn'?t|aren'?t|nahi+|nahin|mat|venda|vendaa|illa)\b/i;
 const CONDITION = /\b(?:maybe|may be|perhaps|possibly|probably|might|later|if possible|if|not sure|unsure|thinking (?:of|about)|someday|eventually|optional|shayad|baad mein|pinne|or something|something like|whenever)\b/i;
 /** These contain a negative word but mean yes. */
 const NOT_A_NO = /\b(?:don'?t forget|do not forget|don'?t miss|not more than|no more than|not less than|no less than|not later than|no later than|not only|no problem|no doubt|no issues?|no hurry|no rush)\b/gi;
