@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import { REQUESTS } from "../eval/requests";
+import { score, total } from "../eval/score";
+import { briefToMarkdown, buildBrief, buildChecklist, planQuestions, questionsToMessage } from "../src/lib/briefready/compose";
+import { isSafeRewording, reviewRequest } from "../src/lib/briefready/graph";
+import type { Model } from "../src/lib/briefready/model";
+
+const REQ = "Need online ordering for my bakery, ASAP.";
+const point = (field: string, text: string, quote: string, unclear_reason: string | null = null) => ({ field, text, quote, unclear_reason });
+
+/** A fake model that plays back replies in order and records what it was sent. */
+function fake(...replies: unknown[]) {
+  const prompts: string[] = [];
+  const model: Model = {
+    async json({ prompt, schema }) {
+      prompts.push(prompt);
+      const r = replies.shift();
+      if (r instanceof Error || r === undefined) throw r ?? new Error("no reply");
+      return schema.parse(r);
+    },
+  };
+  return { model, prompts };
+}
+
+describe("agent graph", () => {
+  it("repairs a bad quote once, then confirms it", async () => {
+    const { model, prompts } = fake(
+      { points: [point("features", "Online ordering", "online orders please")] },
+      { points: [point("features", "Online ordering", "online ordering")] },
+    );
+    const steps: string[] = [];
+    const r = await reviewRequest(REQ, model, (s) => steps.push(`${s.node}:${s.kind}`));
+    expect(prompts[1]).toContain("The quote isn't in the request");
+    expect(r.items.find((i) => i.field === "features")).toMatchObject({ status: "confirmed", quote: "online ordering", source: "model" });
+    expect(steps.filter((s) => s === "Quote Verifier:warn")).toHaveLength(1);
+  });
+
+  it("never shows an invented requirement as a fact, even if the model repeats it", async () => {
+    const lie = { points: [point("budget", "Rs 50,000", "budget of Rs 50,000")] };
+    const r = await reviewRequest(REQ, fake(lie, lie).model);
+    expect(r.items.filter((i) => i.field === "budget")).toMatchObject([{ status: "missing", quote: null }]);
+    expect(JSON.stringify(r.items)).not.toContain("50,000");
+  });
+
+  it("turns a real quote with an unsupported claim into Unclear", async () => {
+    const stretch = { points: [point("features", "Online ordering with delivery tracking", "online ordering")] };
+    const r = await reviewRequest(REQ, fake(stretch, stretch).model);
+    expect(r.items.find((i) => i.field === "features")).toMatchObject({ status: "unclear", text: "Online ordering" });
+  });
+
+  it("lets the model lower a status but not raise one", async () => {
+    const r = await reviewRequest(REQ, fake({ points: [point("features", "Online ordering", "online ordering", "No detail on delivery")] }).model);
+    expect(r.items.find((i) => i.field === "features")).toMatchObject({ status: "unclear", why: "No detail on delivery" });
+    expect(r.items.find((i) => i.quote === "ASAP")).toMatchObject({ status: "unclear" });
+  });
+
+  it("falls back to rules when the model fails", async () => {
+    const r = await reviewRequest(REQ, fake(new Error("down")).model);
+    expect(r.mode).toBe("rules");
+    expect(r.notice).toContain("didn't answer");
+    expect(r.items.some((i) => i.status === "confirmed")).toBe(true);
+    expect(r.questions.length).toBeGreaterThan(0);
+  });
+
+  it("hides contacts from the model and shows them to the user", async () => {
+    const { model, prompts } = fake({ points: [] });
+    const text = "Call 98470 12345. Need online ordering.";
+    const r = await reviewRequest(text, model);
+    expect(prompts.join()).not.toContain("98470");
+    expect(r.request).toBe(text);
+  });
+
+  it("rejects rewordings that add numbers", () => {
+    expect(isSafeRewording("Is ₹25000 fine for you?", "What is your budget?", REQ)).toBe(false);
+    expect(isSafeRewording("What budget have you set aside for the bakery site?", "What is your budget?", REQ)).toBe(true);
+  });
+});
+
+describe("brief", () => {
+  it("marks everything unresolved as To be confirmed", async () => {
+    const { items, questions } = await reviewRequest("Build a modern website quickly", null);
+    const brief = buildBrief(items);
+    expect(brief.every((s) => !s.settled && s.text.startsWith("To be confirmed"))).toBe(true);
+    expect(buildChecklist(items)).toEqual([]);
+    const md = briefToMarkdown({ title: "Draft", sections: brief, checklist: [], questions });
+    expect(md).toContain('To be confirmed (the request says "quickly")');
+    expect(questionsToMessage(questions)).toContain("1. ");
+  });
+  it("asks at most 7 questions, blocking ones first", async () => {
+    const { items } = await reviewRequest("need a website for my shop", null);
+    const q = planQuestions(items);
+    expect(q).toHaveLength(7);
+    expect(q.map((x) => x.blocking)).toEqual([true, true, true, true, true, false, false]);
+  });
+});
+
+describe("labelled set, rules only (runs in CI)", async () => {
+  const scores = [];
+  for (const r of REQUESTS) scores.push(score(r, await reviewRequest(r.text, null)));
+  const t = total(scores);
+  it("has 20 requests", () => expect(REQUESTS).toHaveLength(20));
+  it("has 0 unsupported Confirmed items", () => expect(t.unsupported).toEqual([]));
+  it("finds at least 80% of missing decisions", () => expect(t.missingRecall).toBeGreaterThanOrEqual(0.8));
+  it("asks about every blocking gap", () => expect(t.blockingCoverage).toBe(1));
+});

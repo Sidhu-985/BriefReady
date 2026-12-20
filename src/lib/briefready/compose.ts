@@ -1,0 +1,113 @@
+import { OTHER_LABEL, WEBSITE_CHECKLIST, decision, fieldLabel } from "./checklist";
+import { findVague } from "./rules";
+import type { FieldId, Item, Question } from "./types";
+
+export const TBC = "To be confirmed";
+export const MAX_QUESTIONS = 7;
+
+/* Everything here is a template. No model writes the brief, so nothing new can appear in it. */
+
+const list = (words: string[]) =>
+  words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+const quoted = (items: Item[]) => list([...new Set(items.map((i) => i.quote).filter(Boolean))].map((q) => `"${q}"`));
+
+export type BriefSection = { field: FieldId; label: string; text: string; settled: boolean };
+
+export function buildBrief(items: Item[]): BriefSection[] {
+  const fields: FieldId[] = WEBSITE_CHECKLIST.map((d) => d.id);
+  if (items.some((i) => i.field === "other" && i.status === "confirmed")) fields.push("other");
+  return fields.map((field) => {
+    const mine = items.filter((i) => i.field === field);
+    const confirmed = mine.filter((i) => i.status === "confirmed" && i.text.trim());
+    if (confirmed.length > 0) {
+      const text = confirmed.map((i) => i.text.trim() + (i.source === "user" ? " (added by us)" : "")).join("\n");
+      return { field, label: fieldLabel(field), text, settled: true };
+    }
+    const open = mine.filter((i) => i.status === "unclear" && i.quote);
+    const said = quoted(open.filter((i) => i.doubt !== "no"));
+    const ruledOut = quoted(open.filter((i) => i.doubt === "no"));
+    const notes = [said && `the request says ${said}`, ruledOut && `the client seems to rule out ${ruledOut}`].filter(Boolean);
+    const text = notes.length > 0 ? `${TBC} (${notes.join("; ")})` : TBC;
+    return { field, label: fieldLabel(field), text, settled: false };
+  });
+}
+
+/** Deliverables: confirmed things that can be handed over and ticked off. */
+export function buildChecklist(items: Item[]): string[] {
+  const deliverable: FieldId[] = ["pages", "features", "payments", "other"];
+  const seen = new Set<string>();
+  return items
+    .filter((i) => i.status === "confirmed" && deliverable.includes(i.field) && i.text.trim())
+    .map((i) => i.text.trim())
+    .filter((t) => {
+      const key = t.toLowerCase();
+      return seen.has(key) ? false : (seen.add(key), true);
+    });
+}
+
+function templateQuestion(field: FieldId, unclear: Item[], settled: boolean): string {
+  const d = decision(field);
+  const base = d?.question ?? "Can you tell me more about this?";
+  const no = unclear.filter((i) => i.doubt === "no");
+  const rest = unclear.filter((i) => i.doubt !== "no" && i.quote);
+  const vague = rest.flatMap((i) => findVague(i.quote!));
+
+  if (rest.length > 0) {
+    const said = `You wrote ${quoted(rest)}.`;
+    const asks = [...new Set(vague.map((v) => v.ask))];
+    if (asks.length === 1) return `${said} ${asks[0]}`;
+    if (asks.length > 1) return `${said} ${base}`;
+    if (!["pages", "features", "payments", "other"].includes(field)) return `${said} ${base}`;
+    return `${said} Should this be part of the project now, yes or no?`;
+  }
+  if (no.length > 0) {
+    const check = `I understand you don't need ${quoted(no)}. Is that right?`;
+    return settled || field === "payments" ? check : `${check} ${base}`;
+  }
+  return base;
+}
+
+/** One question per open decision. Blocking ones first, then checklist order. */
+export function planQuestions(items: Item[]): Question[] {
+  const order: FieldId[] = [...WEBSITE_CHECKLIST.map((d) => d.id), "other"];
+  return order
+    .map((field, rank) => {
+      const mine = items.filter((i) => i.field === field);
+      const unclear = mine.filter((i) => i.status === "unclear");
+      const missing = mine.some((i) => i.status === "missing");
+      if (unclear.length === 0 && !missing) return null;
+      const blocking = !!decision(field)?.blocking;
+      const settled = mine.some((i) => i.status === "confirmed");
+      const weight = (blocking ? 0 : 200) + (settled ? 50 : 0) + rank - (unclear.length > 0 ? 1.5 : 0);
+      return { weight, q: { id: `q-${field}`, field, text: templateQuestion(field, unclear, settled), blocking } };
+    })
+    .filter((x) => x !== null)
+    .sort((a, b) => a.weight - b.weight)
+    .slice(0, MAX_QUESTIONS)
+    .map((x) => x.q);
+}
+
+/* ---------- Copy formats ---------- */
+
+export type BriefDoc = { title: string; sections: BriefSection[]; checklist: string[]; questions: Question[] };
+
+export function briefToMarkdown(doc: BriefDoc): string {
+  const body = doc.sections.map((s) => `## ${s.label}\n${s.text.split("\n").map((l) => `- ${l}`).join("\n")}`);
+  const tasks = doc.checklist.length ? doc.checklist.map((t) => `- [ ] ${t}`).join("\n") : `- ${TBC}`;
+  const open = doc.questions.map((q, i) => `${i + 1}. ${q.text}`).join("\n");
+  return [`# ${doc.title}`, ...body, `## Deliverables checklist\n${tasks}`, open && `## Questions for the client\n${open}`]
+    .filter(Boolean).join("\n\n") + "\n";
+}
+
+export function briefToText(doc: BriefDoc): string {
+  const body = doc.sections.map((s) => `${s.label.toUpperCase()}\n${s.text}`);
+  const tasks = doc.checklist.length ? doc.checklist.map((t) => `[ ] ${t}`).join("\n") : TBC;
+  return [doc.title, ...body, `DELIVERABLES CHECKLIST\n${tasks}`].join("\n\n") + "\n";
+}
+
+export function questionsToMessage(questions: Question[]): string {
+  const lines = questions.filter((q) => q.text.trim()).map((q, i) => `${i + 1}. ${q.text.trim()}`);
+  return `Hi! Thanks for the details. Before I start, I need a few answers so I can give you the right price and date:\n\n${lines.join("\n")}\n\nShort answers are fine. Thank you!`;
+}
+
+export { OTHER_LABEL };

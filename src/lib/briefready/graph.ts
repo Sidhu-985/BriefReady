@@ -1,0 +1,253 @@
+import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
+import { WEBSITE_CHECKLIST, decision } from "./checklist";
+import { planQuestions } from "./compose";
+import { maskContacts } from "./mask";
+import type { Model } from "./model";
+import {
+  AUDIT_SYSTEM, Audit, EXTRACT_SYSTEM, Extraction, WORDING_SYSTEM, Wording,
+  auditPrompt, repairPrompt, wordingPrompt, wrap, type Point,
+} from "./prompts";
+import { findFacts, findVague, projectHint } from "./rules";
+import type { FieldId, Item, Question, Review, Span, TraceStep } from "./types";
+import { verify } from "./verifier";
+
+type Failure = { point: Point; problem: string; notFound: boolean; span: Span | null };
+
+const replace = <T>(initial: () => T) => Annotation<T>({ reducer: (_, next) => next, default: initial });
+
+const BriefState = Annotation.Root({
+  /** Original request with contacts masked. Offsets match the original. */
+  text: replace<string>(() => ""),
+  points: replace<Point[]>(() => []),
+  items: replace<Item[]>(() => []),
+  failures: replace<Failure[]>(() => []),
+  lost: replace<Point[]>(() => []),
+  repaired: replace<boolean>(() => false),
+  modelUp: replace<boolean>(() => false),
+  questions: replace<Question[]>(() => []),
+});
+type S = typeof BriefState.State;
+
+const overlaps = (a: Span | null, b: Span | null) => !!a && !!b && a[0] < b[1] && b[0] < a[1];
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function newId() {
+  return crypto.randomUUID().slice(0, 8);
+}
+
+/** Same decision, same words: keep one. If they disagree, the cautious one wins. */
+function addItem(items: Item[], next: Item): Item[] {
+  const twin = items.findIndex(
+    (i) => i.field === next.field &&
+      (overlaps(i.span, next.span) || (i.status === next.status && i.text.toLowerCase() === next.text.toLowerCase())),
+  );
+  if (twin === -1) return [...items, next];
+  if (items[twin].status === "confirmed" && next.status === "unclear") return items.with(twin, next);
+  return items;
+}
+
+export async function reviewRequest(
+  request: string,
+  model: Model | null,
+  emit: (step: TraceStep) => void = () => {},
+): Promise<Review> {
+  const step = (node: string, kind: TraceStep["kind"], message: string) => emit({ node, kind, message });
+  let modelError = false;
+
+  /* Tier 1: rules. Every request, no AI. */
+  async function rules(s: S): Promise<Partial<S>> {
+    const vague = findVague(s.text);
+    step("Rules", vague.length ? "warn" : "ok",
+      vague.length ? `${plural(vague.length, "vague word")}: ${vague.slice(0, 4).map((v) => `"${v.quote}"`).join(", ")}` : "No vague words found");
+    return {};
+  }
+
+  /* Tier 2: the model proposes. */
+  async function extract(s: S): Promise<Partial<S>> {
+    if (!model) return { modelUp: false };
+    step("Extractor", "info", "Reading the request");
+    try {
+      const { points } = await model.json({ system: EXTRACT_SYSTEM, prompt: wrap(s.text), schema: Extraction });
+      step("Extractor", "ok", `${plural(points.length, "point")} proposed, each with a quote`);
+      return { points, modelUp: true };
+    } catch {
+      modelError = true;
+      step("Extractor", "warn", "The AI model didn't answer. Continuing with rules only");
+      return { modelUp: false };
+    }
+  }
+
+  /* Code decides. */
+  async function verifyQuotes(s: S): Promise<Partial<S>> {
+    let items = s.items;
+    const failures: Failure[] = [];
+    let passed = 0;
+    for (const point of s.points) {
+      // A point that only repeats a vague word adds nothing: the rules tier already has it.
+      const bare = point.quote.trim().toLowerCase();
+      if (findVague(point.quote).some((v) => v.quote.toLowerCase() === bare)) continue;
+      const v = verify(s.text, point);
+      if (!v.ok) {
+        failures.push(
+          v.reason === "not-found"
+            ? { point, notFound: true, span: null, problem: "The quote isn't in the request." }
+            : { point, notFound: false, span: v.span, problem: `The quote doesn't contain: ${v.words.join(", ")}.` },
+        );
+        continue;
+      }
+      passed++;
+      // The model may lower a status, never raise it.
+      const doubt = v.status === "confirmed" ? point.unclear_reason : null;
+      items = addItem(items, {
+        id: newId(), field: point.field, text: sentence(point.text.trim()), status: doubt ? "unclear" : v.status,
+        quote: v.quote, span: v.span, why: v.why ?? doubt, doubt: v.doubt, source: "model",
+      });
+    }
+    if (s.points.length) step("Quote Verifier", failures.length ? "warn" : "ok",
+      failures.length ? `${passed} passed, ${failures.length} failed${s.repaired ? " again" : ". Asking once more"}` : `${plural(passed, "quote")} found and supported`);
+
+    if (!s.repaired) return { items, failures };
+
+    // Second failure: a real quote becomes Unclear, an invented one becomes a question at most.
+    const lost: Point[] = [];
+    for (const f of failures) {
+      if (f.notFound || !f.span) lost.push(f.point);
+      else {
+        const quote = s.text.slice(...f.span);
+        items = addItem(items, {
+          id: newId(), field: f.point.field, text: sentence(quote), status: "unclear", quote, span: f.span,
+          why: `These words don't fully support "${f.point.text}".`, doubt: null, source: "model",
+        });
+      }
+    }
+    return { items, failures: [], lost };
+  }
+
+  async function repair(s: S): Promise<Partial<S>> {
+    try {
+      const { points } = await model!.json({ system: EXTRACT_SYSTEM, prompt: repairPrompt(s.text, s.failures), schema: Extraction });
+      return { points, repaired: true };
+    } catch {
+      return { points: s.failures.map((f) => f.point), repaired: true };
+    }
+  }
+
+  /** Rule findings fill what the model missed. They pass the same verifier. */
+  async function mergeRules(s: S): Promise<Partial<S>> {
+    let items = s.items;
+    let found = 0;
+    for (const f of findFacts(s.text)) {
+      if (items.some((i) => i.field === f.field && overlaps(i.span, f.span))) continue;
+      const v = verify(s.text, { field: f.field, text: f.quote, quote: f.quote });
+      if (!v.ok) continue;
+      found++;
+      items = addItem(items, { id: newId(), field: f.field, text: sentence(v.quote), status: v.status, quote: v.quote, span: v.span, why: v.why, doubt: v.doubt, source: "rules" });
+    }
+    for (const h of findVague(s.text)) {
+      if (items.some((i) => i.status === "unclear" && i.field === h.field && overlaps(i.span, h.span))) continue;
+      items = [...items, { id: newId(), field: h.field, text: sentence(h.quote), status: "unclear", quote: h.quote, span: h.span, why: h.why, doubt: null, source: "rules" }];
+    }
+    if (found) step("Rules", "ok", `${plural(found, "fact")} ${s.modelUp ? "added that the model missed" : "quoted by pattern matching"}`);
+    return { items };
+  }
+
+  async function auditGaps(s: S): Promise<Partial<S>> {
+    let items = s.items;
+    const open = () => WEBSITE_CHECKLIST.filter((d) => !items.some((i) => i.field === d.id)).map((d) => d.id);
+    if (s.modelUp && model && open().length) {
+      try {
+        const asked = open();
+        const { answers } = await model.json({ system: AUDIT_SYSTEM, prompt: auditPrompt(s.text, asked), schema: Audit });
+        for (const a of answers) {
+          if (!a.quote || !a.text || !asked.includes(a.field)) continue;
+          const v = verify(s.text, { field: a.field, text: a.text, quote: a.quote });
+          if (v.ok) items = addItem(items, { id: newId(), field: a.field, text: sentence(a.text), status: v.status, quote: v.quote, span: v.span, why: v.why, doubt: v.doubt, source: "model" });
+        }
+      } catch {
+        step("Gap Auditor", "info", "Checked with rules only");
+      }
+    }
+    const missing = open();
+    items = [...items, ...missing.map((id): Item => ({
+      id: newId(), field: id, text: decision(id)!.label, status: "missing", quote: null, span: null, why: decision(id)!.missing, doubt: null, source: "rules",
+    }))];
+    step("Gap Auditor", missing.length ? "warn" : "ok",
+      missing.length ? `${missing.length} of ${WEBSITE_CHECKLIST.length} decisions missing` : "Every decision is mentioned");
+    return { items };
+  }
+
+  async function plan(s: S): Promise<Partial<S>> {
+    // Code picks and orders the questions. The model may only reword them.
+    let questions = planQuestions(s.items);
+    if (s.modelUp && model && questions.length) {
+      try {
+        const { questions: worded } = await model.json({ system: WORDING_SYSTEM, prompt: wordingPrompt(s.text, questions), schema: Wording });
+        questions = questions.map((q) => {
+          const w = worded.find((x) => x.field === q.field)?.text.trim();
+          return w && isSafeRewording(w, q.text, s.text) ? { ...q, text: w } : q;
+        });
+      } catch {
+        // The template wording is already usable.
+      }
+    }
+    for (const p of s.lost.slice(0, 1)) {
+      if (questions.length < 7) questions = [...questions, { id: `q-lost-${newId()}`, field: p.field, blocking: false, text: `Is "${p.text}" part of this project? I couldn't find it in your message.` }];
+    }
+    step("Question Planner", "ok", `${plural(questions.length, "question")}, ${questions.filter((q) => q.blocking).length} that change price or date first`);
+    return { questions };
+  }
+
+  const graph = new StateGraph(BriefState)
+    .addNode("rules", rules)
+    .addNode("extract", extract)
+    .addNode("verify", verifyQuotes)
+    .addNode("repair", repair)
+    .addNode("merge", mergeRules)
+    .addNode("audit", auditGaps)
+    .addNode("plan", plan)
+    .addEdge(START, "rules")
+    .addEdge("rules", "extract")
+    .addConditionalEdges("extract", (s) => (s.modelUp ? "verify" : "merge"), ["verify", "merge"])
+    .addConditionalEdges("verify", (s) => (s.failures.length && !s.repaired ? "repair" : "merge"), ["repair", "merge"])
+    .addEdge("repair", "verify")
+    .addEdge("merge", "audit")
+    .addEdge("audit", "plan")
+    .addEdge("plan", END)
+    .compile();
+
+  const { masked, count } = maskContacts(request);
+  if (count) step("Input guard", "ok", `${plural(count, "phone number or email", "phone numbers or emails")} hidden from the AI`);
+
+  const out = await graph.invoke({ text: masked });
+
+  const hint = projectHint(masked);
+  const notices: string[] = [];
+  if (modelError) notices.push("The AI model didn't answer, so this review uses rules only. Check it against the request before you send it.");
+  else if (!out.modelUp) notices.push("This review uses rules only. It catches vague words, dates, amounts and common features, but it can miss unusual requirements.");
+  if (hint !== "website") notices.push(`This looks like ${hint === "app" ? "an app" : "a branding"} request. Only the website checklist is available so far, so some missing items may not apply.`);
+
+  // Show the client's real words, including contacts that were hidden from the model.
+  const restore = (i: Item): Item => {
+    if (!i.span || !i.quote?.includes("#")) return i;
+    const quote = request.slice(...i.span);
+    return { ...i, quote, text: i.text.includes("#") ? sentence(quote) : i.text };
+  };
+  const position = (i: Item) => i.span?.[0] ?? Number.MAX_SAFE_INTEGER;
+  return {
+    request,
+    mode: out.modelUp ? "agent" : "rules",
+    notice: notices.join(" ") || null,
+    items: out.items.map(restore).sort((a, b) => position(a) - position(b)),
+    questions: out.questions,
+  };
+}
+
+/** A rewording may not bring in numbers that neither the client nor the template used. */
+export function isSafeRewording(text: string, template: string, request: string): boolean {
+  if (text.length > 260 || !text.includes("?")) return false;
+  const known = `${template} ${request}`;
+  return (text.match(/\d+/g) ?? []).every((n) => known.includes(n));
+}
+
+export type { FieldId };
