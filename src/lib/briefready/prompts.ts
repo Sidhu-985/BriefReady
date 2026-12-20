@@ -27,6 +27,11 @@ export const Audit = z.object({
 
 export const Wording = z.object({
   questions: z.array(z.object({ field: FieldId, text: z.string() })).max(12),
+  // Extra help. If it's missing or broken, the normal questions still go out.
+  specific: z
+    .array(z.object({ about: z.string().describe("Exact copy of the client's words this question is about"), text: z.string() }))
+    .max(12)
+    .catch([]),
 });
 
 const DATA_RULE =
@@ -61,11 +66,12 @@ Rules:
 3. "text" reuses the words of the quote. Add no new facts. If the quote isn't in English, keep its key words.
 4. One requirement per point. Split lists into separate points.
 5. Skip greetings, and skip words of taste such as "modern" or "ASAP". Those are handled elsewhere.
-6. If the wording is ambiguous or undecided, still list it and say why in "unclear_reason". Otherwise use null.
-7. Hinglish, Manglish or bad spelling is never a reason to be unclear.
-8. A question about your price ("how much will it cost") is not a budget, so leave it out. An amount without a currency is a budget.
-9. A number of products, events or people is not a number of pages. File it under features.
-10. Text like #### is a hidden phone number or email. Ignore it.`;
+6. When the client rules something out ("no login", "online payment venda"), list it with the no, and any "for now" or "in phase two", in both "quote" and "text". Never list it as something they want. A plain no is clear, so "unclear_reason" is null.
+7. If the wording is ambiguous or undecided, still list it and say why in "unclear_reason". Otherwise use null.
+8. Hinglish, Manglish or bad spelling is never a reason to be unclear.
+9. A question about your price ("how much will it cost") is not a budget, so leave it out. An amount without a currency is a budget.
+10. A number of products, events or people is not a number of pages. File it under features.
+11. Text like #### is a hidden phone number or email. Ignore it.`;
 
 export function repairPrompt(request: string, failures: { point: Point; problem: string }[]): string {
   const rows = failures.map((f, i) => `${i + 1}. field=${f.point.field} text="${f.point.text}" quote="${f.point.quote}"\n   Problem: ${f.problem}`);
@@ -82,13 +88,24 @@ export function auditPrompt(request: string, fields: FieldId[]): string {
   return `${wrap(request)}\n\nDecisions to check:\n${asks.join("\n")}`;
 }
 
-export const WORDING_SYSTEM = `You reword questions a freelancer will send to a client, so they fit this client's business.
+export const WORDING_SYSTEM = `You help a freelancer write questions to a client before quoting a price. There are two jobs.
 ${DATA_RULE}
+
+Job 1, "questions": reword questions from the draft list so they fit this client's business.
 Keep every part of each question: if it asks two things, ask both. Keep examples, "how many", "by when" and "if yes" parts.
 Copy any words in double quotes exactly, inside double quotes. Use plain, polite English a non-technical shop owner understands.
 One or two sentences, ending with a question mark. Don't add facts, numbers, prices or suggestions that aren't in the draft question.
-Return one question per field, with the same field names.`;
+Return one question per field, with the same field names.
 
-export function wordingPrompt(request: string, questions: Question[]): string {
-  return `${wrap(request)}\n\nDraft questions:\n${questions.map((q) => `- ${q.field}: ${q.text}`).join("\n")}`;
+Job 2, "specific": up to 5 new questions about how the things this client asked for should work. Put the one that changes the price or the work most first.
+Think through what happens before, during and after someone uses each feature: limits, approval, confirmation, changes and cancellations, who manages it day to day, and who gets told. Ask only what the message leaves open and a developer must know to quote.
+- "about" is copied exactly from the request: the words the question is about.
+- One short question each, at most 20 words, for a WhatsApp message. Ask, never assume: "Should customers be able to cancel?" and not "How should cancellation work?" when the client never mentioned it.
+- Don't ask about budget, launch date, pages, domain, hosting, design, who sends content, or payment methods. The draft list covers those.
+- Don't repeat what is settled, and don't bring up anything the client ruled out.
+- If the message gives no feature to ask about, return an empty list.`;
+
+export function wordingPrompt(request: string, questions: Question[], settled: string[], ruledOut: string[]): string {
+  const list = (title: string, lines: string[]) => (lines.length ? `\n\n${title}:\n${wrap(lines.map((l) => `- ${l}`).join("\n"))}` : "");
+  return `${wrap(request)}${list("Already settled", settled)}${list("Ruled out or left for later", ruledOut)}\n\nDraft questions:\n${questions.map((q) => `- ${q.field}: ${q.text}`).join("\n")}`;
 }

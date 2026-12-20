@@ -42,4 +42,4 @@ next-env.d.ts
 !.env.example
 
 # raw eval output
-/eval/last-*.json
+/eval/last-*

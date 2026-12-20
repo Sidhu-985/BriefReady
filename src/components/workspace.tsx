@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { fieldLabel } from "@/lib/briefready/checklist";
 import { TBC, briefToMarkdown, briefToText, buildBrief, buildChecklist, planQuestions, questionsToMessage } from "@/lib/briefready/compose";
+import { stillFits } from "@/lib/briefready/specific";
 import type { Item, Question, Review, Status } from "@/lib/briefready/types";
 import type { Edits, Saved } from "@/lib/saved-review";
 import { CopyButton } from "./copy-button";
@@ -22,7 +23,9 @@ type Props = { saved: Saved; onChange: (review: Review, edits: Edits) => void; o
 export function Workspace({ saved, onChange, onBack }: Props) {
   const { review } = saved;
   const [items, setItems] = useState(review.items);
-  const [questions, setQuestions] = useState(review.questions);
+  const [allQuestions, setQuestions] = useState(review.questions);
+  // A question about a point you removed or ruled out is hidden, and returns if you undo that.
+  const questions = useMemo(() => allQuestions.filter((q) => stillFits(q, items)), [allQuestions, items]);
   const [sectionEdits, setSectionEdits] = useState<Record<string, string>>(saved.edits?.sections ?? {});
   const [checklistEdit, setChecklistEdit] = useState<string[] | null>(saved.edits?.checklist ?? null);
   const [ticked, setTicked] = useState<Set<string>>(new Set(saved.edits?.ticked));
@@ -45,14 +48,14 @@ export function Workspace({ saved, onChange, onBack }: Props) {
     save.current = onChange;
   });
   useEffect(() => {
-    save.current({ ...review, items, questions }, { title, sections: sectionEdits, checklist: checklistEdit, ticked: [...ticked] });
-  }, [review, items, questions, title, sectionEdits, checklistEdit, ticked]);
+    save.current({ ...review, items, questions: allQuestions }, { title, sections: sectionEdits, checklist: checklistEdit, ticked: [...ticked] });
+  }, [review, items, allQuestions, title, sectionEdits, checklistEdit, ticked]);
 
   function saveItems(next: Item[]) {
     // Questions follow the labels: answered ones go, new gaps appear, your wording stays.
     const planned = planQuestions(next, review.update);
     const planId = (q: Question) => q.id === `q-${q.field}`;
-    const kept = questions.filter((q) => !planId(q) || planned.some((p) => p.field === q.field));
+    const kept = allQuestions.filter((q) => !planId(q) || planned.some((p) => p.field === q.field));
     const before = new Set(planQuestions(items, review.update).map((q) => q.field));
     const added = planned.filter((p) => !before.has(p.field) && !kept.some((q) => q.id === p.id));
     const nextQuestions = [...kept, ...added];
@@ -247,17 +250,17 @@ export function Workspace({ saved, onChange, onBack }: Props) {
                           id={`question-${q.id}`}
                           rows={2}
                           value={q.text}
-                          onChange={(e) => setQuestions(questions.with(n, { ...q, text: e.target.value }))}
+                          onChange={(e) => setQuestions(allQuestions.map((x) => (x.id === q.id ? { ...q, text: e.target.value } : x)))}
                           className={`grow-text -ml-2 block w-full ${inputStyle}`}
                         />
                       </div>
-                      <RemoveButton label={`Remove question ${n + 1}`} onClick={() => setQuestions(questions.toSpliced(n, 1))} />
+                      <RemoveButton label={`Remove question ${n + 1}`} onClick={() => setQuestions(allQuestions.filter((x) => x.id !== q.id))} />
                     </li>
                   ))}
                 </ol>
                 <div className="mt-6 flex flex-wrap gap-3">
                   <CopyButton label="Copy questions" getText={() => questionsToMessage(questions)} primary />
-                  <button type="button" onClick={() => setQuestions([...questions, { id: newId(), field: "other", text: "", blocking: false }])} className={smallButton}>
+                  <button type="button" onClick={() => setQuestions([...allQuestions, { id: newId(), field: "other", text: "", blocking: false }])} className={smallButton}>
                     Add a question
                   </button>
                 </div>

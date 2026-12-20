@@ -1,7 +1,7 @@
 import { MONEY_PATTERN, OTHER_LABEL, WEBSITE_CHECKLIST, checklistFor, decision, fieldLabel } from "./checklist";
 import { findVague } from "./rules";
+import { NEGATION, leftOut, settlesDecision, wantedPart } from "./stance";
 import type { FieldId, Item, Question } from "./types";
-import { NEGATION } from "./verifier";
 
 export const TBC = "To be confirmed";
 export const MAX_QUESTIONS = 7;
@@ -15,6 +15,13 @@ const quoted = (items: Item[]) => list([...new Set(items.map((i) => i.quote).fil
 /** "I will send the photos" would read as the freelancer's promise, so keep it in the client's voice. */
 const asFact = (i: Item) => (/^(?:i|i'll|we|we'll|my|our)\b/i.test(i.text.trim()) ? `Client: "${i.text.trim()}"` : i.text.trim());
 
+/** Ruled-out points say so in plain English, whatever language the client used. */
+function asLine(i: Item): string {
+  const out = leftOut(i);
+  const note = out === "later" ? " (not in this version)" : out === "no" && !wantedPart(i.text) ? " (not part of the work)" : "";
+  return asFact(i) + note + (i.source === "user" ? " (added by us)" : "");
+}
+
 export type BriefSection = { field: FieldId; label: string; text: string; settled: boolean };
 
 export function buildBrief(items: Item[], update = false): BriefSection[] {
@@ -26,8 +33,10 @@ export function buildBrief(items: Item[], update = false): BriefSection[] {
     const mine = items.filter((i) => i.field === field);
     const confirmed = mine.filter((i) => i.status === "confirmed" && i.text.trim());
     if (confirmed.length > 0) {
-      const text = confirmed.map((i) => asFact(i) + (i.source === "user" ? " (added by us)" : "")).join("\n");
-      return { field, label: fieldLabel(field), text, settled: true };
+      // "No blog" is a fact about the pages, but the pages are still open.
+      const settled = confirmed.some(settlesDecision);
+      const text = [...confirmed.map(asLine), ...(settled ? [] : [`Everything else: ${TBC.toLowerCase()}`])].join("\n");
+      return { field, label: fieldLabel(field), text, settled };
     }
     const open = mine.filter((i) => i.status === "unclear" && i.quote);
     const said = quoted(open.filter((i) => i.doubt !== "no"));
@@ -38,14 +47,19 @@ export function buildBrief(items: Item[], update = false): BriefSection[] {
   });
 }
 
-/** Deliverables: confirmed things that can be handed over and ticked off. */
+/** Deliverables: confirmed things that can be handed over and ticked off. Never something the client ruled out or put off. */
 export function buildChecklist(items: Item[]): string[] {
   const deliverable: FieldId[] = ["pages", "features", "payments", "other"];
   const seen = new Set<string>();
   return items
     .filter((i) => i.status === "confirmed" && deliverable.includes(i.field) && i.text.trim())
-    .map((i) => i.text.trim())
+    .map((i) => {
+      const out = leftOut(i);
+      if (!out) return i.text.trim();
+      return out === "later" || i.field === "payments" ? "" : wantedPart(i.text);
+    })
     .filter((t) => {
+      if (!t) return false;
       const key = t.toLowerCase();
       return seen.has(key) ? false : (seen.add(key), true);
     });
@@ -59,6 +73,8 @@ function templateQuestion(field: FieldId, unclear: Item[], settled: boolean, upd
   // "Nice photos" is about taste, but the open question under Content is who supplies them.
   const vague = rest.flatMap((i) => findVague(i.quote!)).filter((v) => v.field === field);
 
+  const mixed = rest.filter((i) => i.doubt === "mixed");
+  if (mixed.length > 0) return `You wrote ${quoted(mixed)}. ${new Set(mixed.map((i) => i.quote)).size > 1 ? "Which one is right?" : "Is it needed or not?"}`;
   if (rest.length > 0) {
     const said = `You wrote ${quoted(rest)}.`;
     const asks = [...new Set(vague.map((v) => v.ask))];
@@ -83,9 +99,12 @@ function templateQuestion(field: FieldId, unclear: Item[], settled: boolean, upd
   return base;
 }
 
-/** One question per open decision. Blocking ones first, then checklist order. */
+/** After the ones that change price or date, ask what costs money before what is paperwork. */
+const THEN: FieldId[] = ["content", "hosting", "purpose", "done", "design", "maintenance", "other"];
+
+/** One question per open decision. Blocking ones first. */
 export function planQuestions(items: Item[], update = false): Question[] {
-  const order: FieldId[] = [...WEBSITE_CHECKLIST.map((d) => d.id), "other"];
+  const order: FieldId[] = [...WEBSITE_CHECKLIST.filter((d) => d.blocking).map((d) => d.id), ...THEN];
   return order
     .map((field, rank) => {
       const mine = items.filter((i) => i.field === field);
@@ -93,7 +112,7 @@ export function planQuestions(items: Item[], update = false): Question[] {
       const missing = mine.some((i) => i.status === "missing");
       if (unclear.length === 0 && !missing) return null;
       const blocking = !!decision(field)?.blocking;
-      const settled = mine.some((i) => i.status === "confirmed");
+      const settled = mine.some((i) => i.status === "confirmed" && settlesDecision(i));
       const weight = (blocking ? 0 : 200) + (settled ? 50 : 0) + rank - (unclear.length > 0 ? 1.5 : 0);
       return { weight, q: { id: `q-${field}`, field, text: templateQuestion(field, unclear, settled, update), blocking } };
     })

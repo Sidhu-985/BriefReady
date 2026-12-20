@@ -44,7 +44,7 @@ describe("status rules", () => {
     expect(status("design", "Modern website", "modern website")).toBe("unclear");
   });
   it("sees a negation the quote left out", () => {
-    expect(status("features", "Blog", "a blog")).toBe("unclear");
+    expect(verify(REQ, { field: "features", text: "Blog", quote: "a blog" })).toMatchObject({ status: "confirmed", text: "don't want a blog" });
     expect(status("features", "Reviews", "reviews")).toBe("unclear");
   });
   it("keeps a negation to its own part of the sentence", () => {
@@ -52,8 +52,9 @@ describe("status rules", () => {
     expect(status("features", "Online ordering", "online ordering", "Need online ordering and no blog")).toBe("confirmed");
   });
   it("sees Hinglish and Manglish negation after the quote", () => {
-    expect(status("payments", "Online payment", "online payment", "Online payment nahi chahiye")).toBe("unclear");
-    expect(status("payments", "Online payment", "online payment", "Online payment venda")).toBe("unclear");
+    for (const no of ["Online payment nahi chahiye", "Online payment venda"]) {
+      expect(verify(no, { field: "payments", text: "Online payment", quote: "online payment" })).toMatchObject({ status: "confirmed", text: no });
+    }
   });
   it("doesn't mistake 'don't forget' or 'not more than' for a no", () => {
     expect(status("features", "Online ordering", "online ordering", "Don't forget online ordering!")).toBe("confirmed");

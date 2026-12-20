@@ -1,6 +1,6 @@
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import { checklistFor } from "./checklist";
-import { planQuestions } from "./compose";
+import { MAX_QUESTIONS, planQuestions } from "./compose";
 import { maskContacts } from "./mask";
 import type { Model } from "./model";
 import {
@@ -9,8 +9,10 @@ import {
 } from "./prompts";
 import { isSafeRewording } from "./rewording";
 import { scopeByRules, settleScope } from "./scope";
+import { combine, pickSpecific, suggestsExcluded } from "./specific";
 import { asksPrice, findFacts, findVague, projectHint } from "./rules";
 import type { FieldId, Item, Question, Review, Scope, Span, TraceStep } from "./types";
+import { leftOut, settlesDecision } from "./stance";
 import { verify } from "./verifier";
 
 type Failure = { point: Point; problem: string; notFound: boolean; span: Span | null };
@@ -42,12 +44,16 @@ function newId() {
 
 /** Same decision, same words: keep one. If they disagree, the cautious one wins. */
 function addItem(items: Item[], next: Item): Item[] {
+  // "Blog in phase two" filed under both pages and features is still one thing to leave out.
+  if (next.status === "confirmed" && leftOut(next) && items.some((i) => i.field !== next.field && i.status === "confirmed" && leftOut(i) && i.span?.join() === next.span?.join())) return items;
   const twin = items.findIndex(
     (i) => i.field === next.field &&
       (overlaps(i.span, next.span) || (i.status === next.status && i.text.toLowerCase() === next.text.toLowerCase())),
   );
   if (twin === -1) return [...items, next];
   if (items[twin].status === "confirmed" && next.status === "unclear") return items.with(twin, next);
+  // "Pay at the studio" must not swallow "pay at the studio, no online payments".
+  if (items[twin].status === "confirmed" && next.status === "confirmed" && leftOut(next) && !leftOut(items[twin])) return items.with(twin, next);
   return items;
 }
 
@@ -116,7 +122,7 @@ export async function reviewRequest(
       const id = newId();
       if (v.offTopic) offTopic.add(id);
       items = addItem(items, {
-        id, field: point.field, text: sentence(point.text.trim()), status: doubt ? "unclear" : v.status,
+        id, field: point.field, text: sentence(v.text.trim()), status: doubt ? "unclear" : v.status,
         quote: v.quote, span: v.span, why: v.why ?? doubt, doubt: v.doubt, source: "model",
       });
     }
@@ -158,7 +164,7 @@ export async function reviewRequest(
       const v = verify(s.text, { field: f.field, text: f.quote, quote: f.quote });
       if (!v.ok) continue;
       found++;
-      items = addItem(items, { id: newId(), field: f.field, text: sentence(v.quote), status: v.status, quote: v.quote, span: v.span, why: v.why, doubt: v.doubt, source: "rules" });
+      items = addItem(items, { id: newId(), field: f.field, text: sentence(v.text), status: v.status, quote: v.quote, span: v.span, why: v.why, doubt: v.doubt, source: "rules" });
     }
     for (const h of findVague(s.text)) {
       if (items.some((i) => i.status === "unclear" && i.field === h.field && overlaps(i.span, h.span))) continue;
@@ -174,7 +180,7 @@ export async function reviewRequest(
     let items = s.items;
     const checklist = checklistFor(s.update);
     const named = (id: FieldId) => checklist.find((d) => d.id === id)!;
-    const open = () => checklist.filter((d) => !items.some((i) => i.field === d.id)).map((d) => d.id);
+    const open = () => checklist.filter((d) => !items.some((i) => i.field === d.id && (i.status !== "confirmed" || settlesDecision(i)))).map((d) => d.id);
     if (s.modelUp && model && open().length) {
       try {
         const asked = open();
@@ -183,7 +189,7 @@ export async function reviewRequest(
           if (!a.quote || !a.text || !asked.includes(a.field) || (a.field === "budget" && asksPrice(a.quote))) continue;
           const v = verify(s.text, { field: a.field, text: a.text, quote: a.quote });
           if (v.ok && v.offTopic && items.some((i) => overlaps(i.span, v.span))) continue;
-          if (v.ok) items = addItem(items, { id: newId(), field: a.field, text: sentence(a.text), status: v.status, quote: v.quote, span: v.span, why: v.why, doubt: v.doubt, source: "model" });
+          if (v.ok) items = addItem(items, { id: newId(), field: a.field, text: sentence(v.text), status: v.status, quote: v.quote, span: v.span, why: v.why, doubt: v.doubt, source: "model" });
         }
       } catch {
         step("Gap Auditor", "info", "Checked with rules only");
@@ -199,23 +205,29 @@ export async function reviewRequest(
   }
 
   async function plan(s: S): Promise<Partial<S>> {
-    // Code picks and orders the questions. The model may only reword them.
+    // Code picks and orders the checklist questions, and the model may only reword them.
+    // In the same call the model suggests questions about this project, and code decides which ones may be asked.
     let questions = planQuestions(s.items, s.update);
     if (s.modelUp && model && questions.length) {
       try {
-        const { questions: worded } = await model.json({ system: WORDING_SYSTEM, prompt: wordingPrompt(s.text, questions), schema: Wording });
+        const known = s.items.filter((i) => i.status === "confirmed");
+        const prompt = wordingPrompt(s.text, questions, known.filter((i) => !leftOut(i)).map((i) => i.text), known.filter(leftOut).map((i) => i.text));
+        const { questions: worded, specific } = await model.json({ system: WORDING_SYSTEM, prompt, schema: Wording });
         questions = questions.map((q) => {
           const w = worded.find((x) => x.field === q.field)?.text.trim();
-          return w && isSafeRewording(w, q.text, s.text) ? { ...q, text: w } : q;
+          return w && isSafeRewording(w, q.text, s.text) && (!suggestsExcluded(w, s.items) || suggestsExcluded(q.text, s.items)) ? { ...q, text: w } : q;
         });
+        const picked = pickSpecific(specific, s.text, s.items, questions);
+        if (picked.length) step("Question Planner", "ok", `${plural(picked.length, "question")} about this project, ${specific.length - picked.length} suggestions not used`);
+        questions = combine(picked, questions, MAX_QUESTIONS);
       } catch {
         // The template wording is already usable.
       }
     }
     for (const p of s.lost.slice(0, 1)) {
-      if (questions.length < 7) questions = [...questions, { id: `q-lost-${newId()}`, field: p.field, blocking: false, text: `Is "${p.text}" part of this project? I couldn't find it in your message.` }];
+      if (questions.length < MAX_QUESTIONS) questions = [...questions, { id: `q-lost-${newId()}`, field: p.field, blocking: false, text: `Is "${p.text}" part of this project? I couldn't find it in your message.` }];
     }
-    step("Question Planner", "ok", `${plural(questions.length, "question")}, ${questions.filter((q) => q.blocking).length} that change price or date first`);
+    step("Question Planner", "ok", `${plural(questions.length, "question")}, ${questions.filter((q) => q.blocking).length} that can change price or date`);
     return { questions };
   }
 

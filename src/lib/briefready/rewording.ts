@@ -27,6 +27,7 @@ const MUST_KEEP: { asks: RegExp; keep: RegExp[] }[] = [
   { asks: /domain name and hosting/i, keep: [/\bdomain\b/i, /\bhosting\b/i] },
   { asks: /update the site/i, keep: [/\bupdat(?:e|es|ing)\b/i, /\bsupport\b/i] },
   { asks: /part of the project now/i, keep: [/\bnow\b|\bthis (?:project|version)\b|\bfirst version\b/i] },
+  { asks: /which one is right|needed or not/i, keep: [/\bwhich\b|\bright\b|\bcorrect\b|\bor\b/i] },
   { asks: /you don't need|leave that out/i, keep: [/\bnot\b|n't\b|\bwithout\b|\bexclude\b|\bleav(?:e|ing) (?:(?:it|that|this) )?out\b/i] },
 ];
 

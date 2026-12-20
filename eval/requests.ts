@@ -5,9 +5,10 @@ import type { FieldId } from "../src/lib/briefready/types";
  * confirmed: decisions the message really settles.
  * missing:   decisions it never mentions.
  * notAsked:  decisions a question would be pointless for.
- * never:     exact phrases that must not back a Confirmed item (vague, negated or undecided).
+ * never:     exact phrases that must not back a Confirmed item (vague, contradicted or undecided).
+ * excluded:  phrases the client rules out or puts off. They may only back a Confirmed "leave this out".
  */
-export type Labelled = { id: string; text: string; confirmed: FieldId[]; missing: FieldId[]; never: string[]; notAsked?: FieldId[] };
+export type Labelled = { id: string; text: string; confirmed: FieldId[]; missing: FieldId[]; never: string[]; excluded?: string[]; notAsked?: FieldId[] };
 
 export const REQUESTS: Labelled[] = [
   {
@@ -30,8 +31,8 @@ export const REQUESTS: Labelled[] = [
   {
     id: "negated-payments",
     text: "Website for my boutique with a photo gallery. We don't want online payments. No login needed. Budget 15k.",
-    confirmed: ["purpose", "features", "budget"], missing: ["pages", "deadline", "hosting", "maintenance"],
-    never: ["online payments", "login"],
+    confirmed: ["purpose", "features", "budget", "payments"], missing: ["pages", "deadline", "hosting", "maintenance"],
+    never: [], excluded: ["online payments", "login"],
   },
   {
     id: "maybe-later",
@@ -43,13 +44,13 @@ export const REQUESTS: Labelled[] = [
     id: "hinglish-shop",
     text: "Bhai mujhe apni dukaan ke liye website chahiye, online order ka option ho. Jaldi chahiye, Diwali se pehle. Online payment nahi chahiye abhi.",
     confirmed: ["features", "deadline"], missing: ["pages", "budget", "content", "hosting"],
-    never: ["Jaldi", "Online payment"],
+    never: ["Jaldi"], excluded: ["Online payment"],
   },
   {
     id: "manglish-homestay",
     text: "Njangalude homestay nu oru website venam. Photo gallery venam, WhatsApp button venam. Online payment venda. Pettennu venam, Onam before ready aavanam.",
     confirmed: ["features"], missing: ["pages", "budget", "hosting", "maintenance"],
-    never: ["Online payment", "Pettennu"],
+    never: ["Pettennu"], excluded: ["Online payment"],
   },
   {
     id: "amazon",
@@ -164,5 +165,42 @@ export const REQUESTS: Labelled[] = [
     text: "Bro are you free this weekend? Have a small work for you. Its for my dads business. Nothing complicated mostly.",
     confirmed: [], missing: ["pages", "features", "budget", "payments", "content", "design", "hosting", "maintenance", "done"],
     never: ["Nothing complicated"],
+  },
+  // Written after an AI-assisted evaluation found that a plain "no" was labelled Unclear.
+  {
+    id: "pottery",
+    text: "Hey need a website for our pottery studio. People should book weekend classes, max 8 per batch. Pay at the studio, no online payments. I can send photos. Hoping to launch next month. How much?",
+    confirmed: ["purpose", "features", "payments", "content"], missing: ["pages", "budget", "design", "hosting", "maintenance", "done"],
+    never: ["How much"], excluded: ["online payments"],
+  },
+  {
+    id: "plain-no",
+    text: "Website for our dental clinic with an appointment booking form. We don't need a login system. No blog required. No maintenance needed after launch. Budget 30k.",
+    confirmed: ["purpose", "features", "maintenance", "budget"], missing: ["pages", "deadline", "payments", "hosting"],
+    never: [], excluded: ["login", "blog", "maintenance"],
+  },
+  {
+    id: "unsure-no",
+    text: "Need a website for my yoga classes with a class timetable. Not sure if we need online payments. Maybe we won't need a login. I don't know whether we need hosting.",
+    confirmed: ["purpose", "features"], missing: ["pages", "deadline", "budget", "content"],
+    never: ["online payments", "login", "hosting"],
+  },
+  {
+    id: "later",
+    text: "Cake shop website with a menu page and WhatsApp order button. No online payments for now, maybe later. We'll add a blog in phase two. Login is not needed at launch.",
+    confirmed: ["purpose", "pages", "features", "payments"], missing: ["deadline", "budget", "content", "hosting"],
+    never: [], excluded: ["online payments", "blog", "Login"],
+  },
+  {
+    id: "says-both",
+    text: "Online store for handmade soaps. No online payments, but customers must pay through Razorpay. No login required, but every customer must sign in before ordering.",
+    confirmed: ["purpose"], missing: ["pages", "deadline", "budget", "content", "hosting"],
+    never: ["No online payments", "pay through Razorpay", "No login required", "must sign in"],
+  },
+  {
+    id: "hinglish-no",
+    text: "Bhai salon ke liye website chahiye. Appointment booking ho, login nahi chahiye. Payment salon pe hi lenge, online payment mat rakhna. Photos main bhej dunga.",
+    confirmed: ["purpose", "features", "payments"], missing: ["pages", "deadline", "budget", "hosting"],
+    never: [], excluded: ["login", "online payment"],
   },
 ];

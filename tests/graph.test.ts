@@ -113,9 +113,11 @@ describe("agent graph", () => {
     expect(isSafeRewording('You said you do not need "online payment". Is that correct?', original, REQ)).toBe(true);
   });
 
-  it("doesn't turn the client's no into a double negative", async () => {
+  it("takes a plain no as settled, and still asks what the site must do", async () => {
     const r = await reviewRequest("Shop website. No login needed.", fake({ points: [point("features", "No login needed", "No login needed")] }).model);
-    expect(r.questions.find((q) => q.field === "features")?.text).toMatch(/^You wrote "No login needed", so I would leave that out/);
+    expect(r.items.find((i) => i.text === "No login needed")).toMatchObject({ status: "confirmed" });
+    expect(r.questions.find((q) => q.field === "features")?.text).toContain("What must visitors be able to do");
+    expect(r.questions.some((q) => q.text.includes("login"))).toBe(false);
   });
 
   it("asks who supplies the photos when the client says they should be nice", async () => {
@@ -231,7 +233,8 @@ describe("labelled set, rules only (runs in CI)", async () => {
   const scores = [];
   for (const r of REQUESTS) scores.push(score(r, await reviewRequest(r.text, null)));
   const t = total(scores);
-  it("has 26 requests", () => expect(REQUESTS).toHaveLength(26));
+  it("has 32 requests", () => expect(REQUESTS).toHaveLength(32));
+  it("keeps at least 80% of what clients rule out", () => expect(t.keptOut / t.ruledOut).toBeGreaterThanOrEqual(0.8));
   it("has 0 unsupported Confirmed items", () => expect(t.unsupported).toEqual([]));
   it("finds at least 80% of missing decisions", () => expect(t.missingRecall).toBeGreaterThanOrEqual(0.8));
   it("asks about every blocking gap", () => expect(t.blockingCoverage).toBe(1));

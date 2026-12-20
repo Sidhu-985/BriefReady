@@ -34,6 +34,8 @@ async function main() {
   console.log(`False downgrades:       ${pct(t.falseDowngradeRate)} (target 10% or less)`);
   console.log(`Missing recall:         ${pct(t.missingRecall)} (target 80% or more)`);
   console.log(`Blocking gaps asked:    ${pct(t.blockingCoverage)} (target 100%)`);
+  console.log(`Exclusions kept:        ${t.keptOut} of ${t.ruledOut}${t.lostNo.length ? `, lost: ${t.lostNo.join(", ")}` : ""}`);
+  if (useAi) console.log(`Project questions:      ${t.specific} in ${t.withSpecific} of ${REQUESTS.length} reviews`);
   if (useAi) console.log(`Pointless questions:    ${t.pointless.length} (target 0)${t.pointless.length ? `: ${t.pointless.join(", ")}` : ""}`);
   if (t.unsupported.length) console.log("\nUnsupported:\n  " + t.unsupported.join("\n  "));
   if (t.downgraded.length) console.log("\nSettled but not confirmed:\n  " + t.downgraded.join("\n  "));
