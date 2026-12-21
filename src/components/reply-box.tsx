@@ -32,8 +32,10 @@ export function ReplyBox({ review, sent, last, onResult, onUndo }: Props) {
       });
       const body = await res.json().catch(() => null);
       if (!res.ok || !body) throw new Error(body?.error ?? "The server didn't respond. Your text is still here, so try again.");
-      onResult(body as ReplyResult);
-      setText("");
+      const result = body as ReplyResult;
+      onResult(result);
+      // Keep the text when nothing matched, so the user can try again.
+      if (result.settled + result.open + result.added + result.clashes > 0) setText("");
     } catch (e) {
       setError(e instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : (e as Error).message);
     } finally {
@@ -70,7 +72,11 @@ export function ReplyBox({ review, sent, last, onResult, onUndo }: Props) {
         {last && !busy && (
           <div className="mt-4 rounded-lg bg-panel px-4 py-3">
             {nothing ? (
-              <p>No answers found in that reply, so nothing changed.</p>
+              <p>
+                {last.trace.some((s) => s.kind === "warn" && s.node === "Reply Reader")
+                  ? "The AI is busy right now, so only numbered answers (1. … 2. …) can be matched. Nothing changed, and your text is still in the box. Wait a minute and try again, or number the answers."
+                  : "No answers found in that reply, so nothing changed."}
+              </p>
             ) : (
               <>
                 <p className="font-semibold">

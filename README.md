@@ -154,7 +154,7 @@ A review usually takes 3 model calls. The Gemini free tier allows 15 calls a min
 
 ## Known limits
 
-- A reply without numbers needs the AI step. Unusual ways of saying "maybe" can still slip through, so read the result before you send the scope.
+- A reply without numbers needs the AI step. If the AI is busy, the page says so, keeps the text and asks you to try again or number the answers. Unusual ways of saying "maybe" can still slip through, so read the result before you send the scope.
 - The scope isn't a contract, and questions to the client are in English only.
 - "Ready to send" on the scope means the five price and date decisions are settled. Other open points are listed under "Still open".
 - Any "if" in an answer keeps it Unclear, even a harmless one like "card if you need a second option". The client is asked again rather than risking a wrong Confirmed. Until 21 December, a condition after an amount ("25k if it includes hosting") was wrongly marked Confirmed. That is fixed and tested.
