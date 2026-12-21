@@ -155,9 +155,11 @@ A review usually takes 3 model calls. The Gemini free tier allows 15 calls a min
 
 The client-reply loop was planned for Round 3 and is already built.
 
-1. **Blind test on real briefs:** 30 or more, with permission, against normal ChatGPT. Compare critical gaps missed, points wrongly confirmed and time to send. The rules and scripts are in `eval/BLIND.md`.
-2. **The client's language:** send questions in Hinglish or Manglish when the client writes that way, and test a stronger model on the messages the current one gets wrong.
-3. **More project types:** app, e-commerce and branding checklists.
+1. **The client's language:** When a client writes in Hinglish or Manglish, the questions, follow-ups and scope can be sent in the same mix, with the client's own words kept exactly. English stays one click away.
+2. **Checklists for more project types:** Apps, online stores and branding get their own decisions, questions and scope. BriefReady picks the checklist from the message, and the freelancer can change it.
+3. **A page for the client's answers:** The freelancer shares a link. The client answers each question on a simple page, with no sign-in, and the answers come back through the same quote checks. No more copying replies by hand.
+
+The blind test on real briefs (`eval/BLIND.md`) runs alongside, as evidence.
 
 ## Built with
 
