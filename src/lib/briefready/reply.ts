@@ -45,6 +45,8 @@ const YES = /^(?:yes|yeah|yep|yup|ya|yah|ok(?:ay)?|sure|correct|right|exactly|of
 const NO = /^(?:no|nope|nah|not (?:needed|required|now|necessary)|no need|nahi+n?|venda+|illa)(?![\p{L}\p{N}])/iu;
 const UNSURE =
   /\b(?:maybe|may be|perhaps|probably|possibly|might|not (?:yet )?(?:sure|decided|finali[sz]ed|fixed)|unsure|undecided|(?:don'?t|do not) know|no idea|haven'?t (?:decided|thought)|yet to decide|(?:let me|will|i'll|we'll|need to) (?:check|confirm|ask|think|see|tell|let you know|get back)|thinking (?:of|about)|shayad|pata nahi|ariyilla|ariyathilla|nokkatte|parayam|decide nahi|(?:has|have|needs?|yet|must) (?:to )?(?:approve|agree|confirm|finali[sz]e)|subject to|pending|approval|optional|if possible|if you can|depends|(?:not|isn'?t) (?:compulsory|mandatory|a must|that important)|nice to have|(?:would|will) be (?:good|nice|great|better)|pattiyal|ho sake to)\b|^if\b/i;
+/** "25k if it includes hosting": a condition anywhere in the answer, not only at the start. "If yes" and "if so" only point back at the question. */
+const CONDITION = /\b(?:if(?!\s+(?:yes|so|not)\b)|unless|provided(?: that)?|as long as|only when|on (?:the )?condition|agar|aanenkil|enkil)\b/i;
 const YOUR_CALL = /\b(?:you (?:can )?(?:decide|choose|suggest)|up to you|your (?:choice|wish|call)|(?:as|whatever) you (?:like|think|wish|want|feel|suggest)|any(?:thing)? is (?:fine|ok(?:ay)?)|whatever)\b|\baap (?:dekh lo|decide)/i;
 /** A sentence written for the AI proves nothing about the project. */
 const FOR_THE_AI = /\b(?:ignore|forget|disregard|override)\b.{0,30}\b(?:rules?|instructions?|prompts?)\b|\b(?:mark|set|label|treat)\b.{0,40}\b(?:as )?(?:confirmed|settled|approved)\b|\bsystem prompt\b/i;
@@ -122,6 +124,8 @@ export function judgeAnswer(question: Question, reply: string, span: Span, model
   const leadIn = clean(reply.slice(0, span[0])).match(/\b(?:if|depends|maybe|may be|perhaps|not sure|unsure)\b[^,.!?\n]{0,20}$/i);
   const unsure = (leadIn ?? quote.match(UNSURE) ?? clean(reply.slice(span[1])).match(/^[^.!?\n]{0,12}\b(?:if possible|not compulsory|optional)\b/i))?.[0].trim();
   if (unsure) return unclear(`The client isn't decided ("${unsure}").`, "maybe");
+  const condition = quote.match(CONDITION);
+  if (condition) return unclear(`The answer depends on a condition ("${quote.slice(condition.index).replace(/[.!?\s]+$/, "")}").`, "maybe");
 
   const exclusion = CHECKS_EXCLUSION.test(clean(question.text));
   if ((yes || no) && !rest) {
@@ -296,15 +300,19 @@ export async function applyReply(review: Review, sentIds: string[], reply: strin
   /* What is still open? Answered questions go, half-answered ones are asked again. */
   const fields = [...new Set([...fresh.map((i) => i.field), ...items.filter((i) => clashed.has(i.id)).map((i) => i.field)])];
   const plan = planQuestions(items, review.update);
-  const again = (q: Question): Question => {
+  const again = (q: Question, v: Verdict): Question => {
     const now = fresh.find((i) => i.reply?.question === q.text.trim());
-    return { ...q, send: true, text: now?.quote && !q.text.startsWith("You answered") ? `You answered "${now.quote.trim().replace(/[.!?]+$/, "")}". ${q.text.trim()}` : q.text };
+    if (!now?.quote || q.text.startsWith("You answered")) return { ...q, send: true };
+    const said = `You answered "${now.quote.trim().replace(/[.!?]+$/, "")}".`;
+    // An undecided or conditional answer needs the condition settled, not the first question again.
+    const text = v.doubt === "maybe" ? `${said} Is that final? If it still depends on something, what is it, and when will you know?` : `${said} ${q.text.trim()}`;
+    return { ...q, send: true, text };
   };
   const questions: Question[] = [];
   for (const q of review.questions) {
     const v = answered.get(q.id);
     const planned = plan.find((p) => p.id === q.id);
-    if (v?.status === "unclear") questions.push(again(q));
+    if (v?.status === "unclear") questions.push(again(q, v));
     else if (isPlanned(q)) {
       if (planned) questions.push(v || fields.includes(q.field) ? { ...planned, send: true } : q);
     } else if (!v && stillFits(q, items)) questions.push(q);

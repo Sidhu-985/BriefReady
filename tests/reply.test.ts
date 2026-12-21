@@ -47,6 +47,27 @@ describe("client replies", () => {
     expect(r.review.questions.find((q) => q.id === ESSENTIAL[n - 1])).toMatchObject({ send: true, text: expect.stringContaining("You answered") });
   });
 
+  it.each([["25k if it includes hosting", 3], ["15 January as long as you get the photos by then", 2], ["Home and menu, unless gallery is cheap", 1], ["30k agar hosting bhi ho", 3]])(
+    "keeps a conditional answer open, and asks about the condition: %j", async (reply, n) => {
+      const r = await applyReply(await first(), ESSENTIAL, reply, reader([[n, reply]]));
+      expect(r.settled).toBe(0);
+      const q = r.review.questions.find((x) => x.id === ESSENTIAL[n - 1])!;
+      expect(q.text).toContain(`You answered "${reply}"`);
+      expect(q.text).toContain("Is that final?");
+    });
+
+  it.each([["Yes, if so UPI", 4]])("still settles %j", async (reply, n) => {
+    const r = await applyReply(await first(), ESSENTIAL, reply, reader([[n, reply]]));
+    expect(r.settled).toBe(1);
+  });
+
+  it("asks a conditional budget about the condition, not the old wording", async () => {
+    const r = await applyReply(await first("Website for my bakery. Budget is low."), ESSENTIAL, "30k but my partner has to approve", reader([[3, "30k but my partner has to approve"]]));
+    const q = r.review.questions.find((x) => x.id === "q-budget")!.text;
+    expect(q).toContain("Is that final?");
+    expect(q).not.toContain("Budget is low");
+  });
+
   it("lets the model lower an answer but never raise one", async () => {
     const low = await applyReply(await first(), ESSENTIAL, "Home and some others", reader([[1, "Home and some others", "doesn't name the others"]]));
     expect(low.review.items.find((i) => i.field === "pages")).toMatchObject({ status: "unclear" });

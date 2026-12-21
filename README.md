@@ -50,7 +50,7 @@ Core code is in `src/lib/briefready`. Start with `verifier.ts`, `stance.ts` (yes
 
 1. finds those words in the reply, or drops the answer
 2. uses the client's own numbering when they wrote "1. yes 2. 25k"
-3. decides if the answer settles the question. A plain "yes" can't answer "which pages?", and a date or an amount has to be there. Conditions before an answer ("if it is under 30k", "depends"), doubts, deferrals and instructions aimed at an AI keep it Unclear. A condition after an amount ("25k if it includes hosting") isn't caught yet, see Known limits
+3. decides if the answer settles the question. A plain "yes" can't answer "which pages?", and a date or an amount has to be there. Conditions before an answer ("if it is under 30k", "depends"), doubts, deferrals and instructions aimed at an AI keep it Unclear. So does a condition anywhere in the answer ("25k if it includes hosting", "unless", "as long as", "agar", "enkil"). The follow-up then asks whether the answer is final and what it depends on
 4. compares the reply with earlier points, so a new budget or a dropped feature is noticed
 
 Without a model, numbered replies still work.
@@ -157,8 +157,7 @@ A review usually takes 3 model calls. The Gemini free tier allows 15 calls a min
 - A reply without numbers needs the AI step. Unusual ways of saying "maybe" can still slip through, so read the result before you send the scope.
 - The scope isn't a contract, and questions to the client are in English only.
 - "Ready to send" on the scope means the five price and date decisions are settled. Other open points are listed under "Still open".
-- A condition after an amount, like "25k if it includes hosting", is marked Confirmed. The condition stays in the scope line, but the label is wrong.
-- When a budget stays Unclear ("30k but my partner has to approve"), the follow-up repeats the amount question and quotes the first message again. It doesn't ask about the condition.
+- Any "if" in an answer keeps it Unclear, even a harmless one like "card if you need a second option". The client is asked again rather than risking a wrong Confirmed. Until 21 December, a condition after an amount ("25k if it includes hosting") was wrongly marked Confirmed. That is fixed and tested.
 - The scope check needs the AI step. In rules-only mode nothing is stopped, only noted.
 - Questions about a specific project need the AI step. A rules-only review asks the checklist questions.
 - A clear "no" is recognised from common English, Hinglish and Manglish phrasing. Unusual phrasing stays Unclear, which asks the client.
